@@ -9,7 +9,14 @@ export async function GET(request: NextRequest) {
   const tokenHash = requestUrl.searchParams.get('token_hash');
   const type = requestUrl.searchParams.get('type');
   const nextParam = requestUrl.searchParams.get('next');
-  const next = nextParam?.startsWith('/') ? nextParam : '/login?confirmed=1';
+  const next = nextParam?.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')
+    ? nextParam : '/login?confirmed=1';
+  if (/^\/resgatar-vitrine\/confirmar\?estado=[a-zA-Z0-9_-]{43}$/.test(next)) {
+    const claimCallback = new URL(next, requestUrl.origin);
+    if (code) claimCallback.searchParams.set('code', code);
+    if (tokenHash) claimCallback.searchParams.set('token_hash', tokenHash);
+    return NextResponse.redirect(claimCallback);
+  }
   const redirectUrl = new URL(next, requestUrl.origin);
   const response = NextResponse.redirect(redirectUrl);
 

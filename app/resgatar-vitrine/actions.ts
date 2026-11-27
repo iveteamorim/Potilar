@@ -25,7 +25,7 @@ export async function requestBrokerConfirmation(form: FormData) {
   const auth = brokerOtpClient(storage).auth;
   const result = await auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: brokerOrigin + '/resgatar-vitrine/confirmar?estado=' + state }
+    options: { emailRedirectTo: brokerOrigin + '/auth/callback?next=' + encodeURIComponent('/resgatar-vitrine/confirmar?estado=' + state) }
   });
   if (result.error) redirect('/resgatar-vitrine?estado=envio#' + token);
 
