@@ -31,10 +31,16 @@ export default async function ClaimBrokerPortfolio({ searchParams }: {searchPara
     {searchParams.estado === 'enviado' ? <p>Abra o link enviado ao seu e-mail para continuar.</p>
       : needsPassword !== null ? <form action={finishBrokerClaim} className="space-y-4">
         {searchParams.estado === 'senha' && <p role="alert">Escolha uma senha válida com pelo menos 8 caracteres.</p>}
+        {searchParams.estado === 'senhas-diferentes' && <p role="alert">As senhas precisam ser iguais.</p>}
         {searchParams.estado === 'erro' && <p role="alert">Não foi possível vincular a vitrine. Verifique sua conta ou tente novamente.</p>}
-        {needsPassword && <label className="block">Crie sua senha
-          <input type="password" name="password" minLength={8} maxLength={72} autoComplete="new-password" required className="block w-full rounded border px-3 py-2" />
-        </label>}
+        {needsPassword && <>
+          <label className="block">Crie sua senha
+            <input type="password" name="password" minLength={8} maxLength={72} autoComplete="new-password" required className="block w-full rounded border px-3 py-2" />
+          </label>
+          <label className="block">Repita sua senha
+            <input type="password" name="passwordConfirmation" minLength={8} maxLength={72} autoComplete="new-password" required className="block w-full rounded border px-3 py-2" />
+          </label>
+        </>}
         <button className="btn-primary">{needsPassword ? 'Criar senha e abrir Minha conta' : 'Vincular vitrine à minha conta'}</button>
       </form> : <ClaimStart sendFailed={searchParams.estado === 'envio'} />}
   </main>;

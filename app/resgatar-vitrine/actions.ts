@@ -53,6 +53,8 @@ export async function finishBrokerClaim(form: FormData) {
   if (passwordCheckError || needsPassword === null) redirect('/resgatar-vitrine?estado=erro');
   if (needsPassword) {
     const password = String(form.get('password') ?? '');
+    const passwordConfirmation = String(form.get('passwordConfirmation') ?? '');
+    if (password !== passwordConfirmation) redirect('/resgatar-vitrine?estado=senhas-diferentes');
     if (password.length < 8 || password.length > 72) redirect('/resgatar-vitrine?estado=senha');
     const { error } = await supabase.auth.updateUser({ password });
     if (error) redirect('/resgatar-vitrine?estado=senha');
