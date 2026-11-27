@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { brokerClaimHash, brokerOrigin, brokerVerifiedCookie, newBrokerToken, validBrokerToken } from '@/lib/brokerPortfolio.server';
-import { activeBrokerInvite, brokerOtpClient } from '@/lib/brokerOtp.server';
+import { activeBrokerInvite, brokerNeedsPassword, brokerOtpClient, completedBrokerSignupData, newBrokerSignupData } from '@/lib/brokerOtp.server';
 
 export async function brokerInviteAvailable(token: string) {
   return validBrokerToken(token) && !!await activeBrokerInvite(brokerClaimHash(token));
@@ -25,7 +25,10 @@ export async function requestBrokerConfirmation(form: FormData) {
   const auth = brokerOtpClient(storage).auth;
   const result = await auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: brokerOrigin + '/auth/callback?next=' + encodeURIComponent('/resgatar-vitrine/confirmar?estado=' + state) }
+    options: {
+      data: newBrokerSignupData,
+      emailRedirectTo: brokerOrigin + '/auth/callback?next=' + encodeURIComponent('/resgatar-vitrine/confirmar?estado=' + state)
+    }
   });
   if (result.error) redirect('/resgatar-vitrine?estado=envio#' + token);
 
@@ -34,7 +37,7 @@ export async function requestBrokerConfirmation(form: FormData) {
     state_hash: brokerClaimHash(state), email, claim_hash: claimHash, verifier: storage,
     expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString()
   });
-  if (error) redirect('/resgatar-vitrine?convite=' + token + '&estado=envio');
+  if (error) redirect('/resgatar-vitrine?estado=envio#' + token);
   redirect('/resgatar-vitrine?estado=enviado');
 }
 
@@ -49,14 +52,14 @@ export async function finishBrokerClaim(form: FormData) {
   if (!user?.email_confirmed_at || !attempt || user.email?.toLowerCase() !== attempt.email
     || !await activeBrokerInvite(attempt.claim_hash)) redirect('/resgatar-vitrine?estado=invalido');
 
-  const { data: needsPassword, error: passwordCheckError } = await admin.rpc('broker_claim_needs_password', { p_user: user.id });
-  if (passwordCheckError || needsPassword === null) redirect('/resgatar-vitrine?estado=erro');
+  const needsPassword = await brokerNeedsPassword(user);
+  if (needsPassword === null) redirect('/resgatar-vitrine?estado=erro');
   if (needsPassword) {
     const password = String(form.get('password') ?? '');
     const passwordConfirmation = String(form.get('passwordConfirmation') ?? '');
     if (password !== passwordConfirmation) redirect('/resgatar-vitrine?estado=senhas-diferentes');
     if (password.length < 8 || password.length > 72) redirect('/resgatar-vitrine?estado=senha');
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({ password, data: completedBrokerSignupData });
     if (error) redirect('/resgatar-vitrine?estado=senha');
   }
   const { error } = await admin.rpc('claim_broker_portfolio', {

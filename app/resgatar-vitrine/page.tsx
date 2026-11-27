@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { brokerClaimHash, brokerVerifiedCookie, validBrokerToken } from '@/lib/brokerPortfolio.server';
-import { activeBrokerInvite } from '@/lib/brokerOtp.server';
+import { activeBrokerInvite, brokerNeedsPassword } from '@/lib/brokerOtp.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { finishBrokerClaim } from './actions';
@@ -21,8 +21,7 @@ export default async function ClaimBrokerPortfolio({ searchParams }: {searchPara
       .eq('state_hash', brokerClaimHash(state)).gt('expires_at', new Date().toISOString()).maybeSingle();
     if (user?.email_confirmed_at && attempt && attempt.email === user.email?.toLowerCase()
       && await activeBrokerInvite(attempt.claim_hash)) {
-      const { data } = await admin.rpc('broker_claim_needs_password', { p_user: user.id });
-      if (typeof data === 'boolean') needsPassword = data;
+      needsPassword = await brokerNeedsPassword(user);
     }
   }
 
