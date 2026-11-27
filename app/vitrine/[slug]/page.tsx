@@ -12,12 +12,18 @@ export const metadata: Metadata = { title: 'Vitrine de corretor | Potilar' };
 
 export default async function BrokerShowcase({ params }: {params: {slug: string}}) {
   const admin = createAdminClient();
-  const { data } = await admin.from('broker_portfolios').select('display_name,owner_id')
-    .eq('slug', params.slug).maybeSingle();
+  const { slug } = await params;
+  const { data: portfolios, error } = await admin.from('broker_portfolios').select('slug,display_name,owner_id')
+    .eq('slug', slug).limit(1);
+  if (error) {
+    console.error('[Broker showcase] Read failed', slug, error.code, error.message);
+    throw new Error('Não foi possível carregar a vitrine.');
+  }
+  const [data] = portfolios;
   if (!data) notFound();
 
   const { data: members } = await admin.from('broker_portfolio_listings')
-    .select('listing_id,listings!inner(status)').eq('portfolio_slug', params.slug).eq('listings.status', 'approved');
+    .select('listing_id,listings!inner(status)').eq('portfolio_slug', slug).eq('listings.status', 'approved');
   const ids = new Set((members ?? []).map(member => member.listing_id));
   const rows = data.owner_id && ids.size ? await fetchOwnerPublicListings(createClient(), data.owner_id) : [];
   const properties = (rows as unknown as ListingRow[])
