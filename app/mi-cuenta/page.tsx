@@ -435,7 +435,7 @@ export default async function MinhaContaPage({
 
   if (profile && (isProfessional || claimedPortfolio)) {
     const pendingBroker = !isProfessional;
-    const profileSettingsPath = pendingBroker ? '/mi-cuenta/ativar-corretor' : '/mi-cuenta/perfil';
+    const profileSettingsPath = pendingBroker ? '/mi-cuenta/perfil#documentos' : '/mi-cuenta/perfil';
     const displayName = profile.company_name || claimedPortfolio?.display_name || profile.full_name || user.email || 'Anunciante';
     const accountLabel = getAccountTypeLabel(profile.account_type === 'imobiliaria' ? 'imobiliaria' : 'corretor');
     const effectivePublicSlug = profile.public_slug || buildProfessionalProfileSlug(profile, user.id);

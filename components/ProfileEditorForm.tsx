@@ -14,8 +14,6 @@ type Props = {
   bio: string;
   publicSlug: string;
   accountType: string;
-  creci: string;
-  creciVerified: boolean;
   userId: string;
 };
 
@@ -33,8 +31,6 @@ export default function ProfileEditorForm({
   bio,
   publicSlug,
   accountType,
-  creci,
-  creciVerified,
   userId
 }: Props) {
   const router = useRouter();
@@ -49,7 +45,6 @@ export default function ProfileEditorForm({
   const [slug, setSlug] = useState(publicSlug || buildPublicProfileSlug(fullName, userId));
   const [company, setCompany] = useState(companyName);
   const [about, setAbout] = useState(bio);
-  const [creciValue, setCreciValue] = useState(creci);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -98,20 +93,13 @@ export default function ProfileEditorForm({
       return;
     }
 
-    if (creciValue.trim().length < 3) {
-      setStatus('Informe o CRECI para manter a página de corretor ou imobiliária.');
-      setLoading(false);
-      return;
-    }
-
     const response = await fetch('/api/profile/public', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         public_slug: normalizedSlug,
         company_name: company.trim() || null,
-        bio: about.trim() || null,
-        creci: creciValue.trim() || null
+        bio: about.trim() || null
       })
     });
 
@@ -218,25 +206,6 @@ export default function ProfileEditorForm({
               placeholder={fullName}
               className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
             />
-          </div>
-
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">CRECI</label>
-            <input
-              value={creciValue}
-              onChange={(event) => setCreciValue(event.target.value)}
-              placeholder="Ex: CRECI-RN 0000-F"
-              required
-              minLength={3}
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-            <p className={`mt-2 text-xs font-semibold ${creciVerified ? 'text-green-700' : 'text-slate-500'}`}>
-              {creciVerified
-                ? 'CRECI verificado pela Potilar.'
-                : creci
-                  ? 'CRECI informado. A verificacao oficial pela equipe Potilar ainda esta em andamento.'
-                  : 'Informe seu CRECI para liberar o selo de profissional.'}
-            </p>
           </div>
 
           <div>
