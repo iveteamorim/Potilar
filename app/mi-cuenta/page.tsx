@@ -232,6 +232,15 @@ export default async function MinhaContaPage({
 
   if (!user) redirect('/login?next=/mi-cuenta');
 
+  let claimedPortfolio: { slug: string; display_name: string; photo_url: string | null; draft_rows: { title: string; notes: string[] }[] } | null = null;
+  try {
+    const result = await createAdminClient().from('broker_portfolios').select('slug,display_name,photo_url,draft_rows')
+      .eq('owner_id', user.id).maybeSingle();
+    claimedPortfolio = result.data;
+  } catch {
+    // The portfolio feature is optional in environments without the service role.
+  }
+
   let profileDebug = 'not_started';
   const profileResult = await supabase
     .from('profiles')
@@ -271,7 +280,7 @@ export default async function MinhaContaPage({
     redirect('/login?next=/mi-cuenta&session=invalid');
   }
 
-  if (user.email && (!profile || !isProfessionalAccountType(profile.account_type))) {
+  if (!claimedPortfolio && user.email && (!profile || !isProfessionalAccountType(profile.account_type))) {
     const { data: profileByEmail } = await supabase
       .from('profiles')
       .select('id,email,role,account_type,professional_plan,public_slug,full_name,company_name,bio,phone,creci,creci_verified,profile_image_url,banner_image_url,languages')
@@ -285,7 +294,7 @@ export default async function MinhaContaPage({
 
   let adminProfileDebug = 'not_checked';
 
-  if (user.email && (!profile || !isProfessionalAccountType(profile.account_type))) {
+  if (!claimedPortfolio && user.email && (!profile || !isProfessionalAccountType(profile.account_type))) {
     try {
       const adminSupabase = createAdminClient();
       const { data: adminProfiles } = await adminSupabase
@@ -398,14 +407,6 @@ export default async function MinhaContaPage({
   const statsByListingId = new Map((listingStats ?? []).map((row) => [row.listing_id, row]));
   const isProfessional = profile?.account_type === 'corretor' || profile?.account_type === 'imobiliaria';
 
-  let claimedPortfolio: { slug: string; display_name: string; draft_rows: { title: string; notes: string[] }[] } | null = null;
-  try {
-    const result = await createAdminClient().from('broker_portfolios').select('slug,display_name,draft_rows')
-      .eq('owner_id', user.id).maybeSingle();
-    claimedPortfolio = result.data;
-  } catch {
-    // The portfolio feature is optional in environments without the service role.
-  }
   const portfolioNotes = (claimedPortfolio?.draft_rows ?? []).filter(row => row.notes?.length);
   const claimedPortfolioLink = claimedPortfolio && (
     <div>
@@ -416,7 +417,7 @@ export default async function MinhaContaPage({
       <summary className="cursor-pointer font-semibold">Observações do lote ({portfolioNotes.length} fichas)</summary>
       <ul className="mt-2 list-disc space-y-2 pl-5">
         {portfolioNotes.map((row, index) => <li key={index}>
-          <strong>{row.title}</strong> ? {row.notes.join(' ')}
+          <strong>{row.title}</strong> — {row.notes.join(' ')}
         </li>)}
       </ul>
     </details>}
@@ -432,12 +433,14 @@ export default async function MinhaContaPage({
   const aiBalanceResult = await supabase.rpc('get_ai_credit_balance');
   const aiCreditBalance = Number(aiBalanceResult.data ?? 0);
 
-  if (isProfessional && profile) {
-    const displayName = profile?.company_name || profile?.full_name || user.email || 'Anunciante';
-    const accountLabel = getAccountTypeLabel(profile.account_type as 'corretor' | 'imobiliaria');
+  if (profile && (isProfessional || claimedPortfolio)) {
+    const pendingBroker = !isProfessional;
+    const profileSettingsPath = pendingBroker ? '/mi-cuenta/ativar-corretor' : '/mi-cuenta/perfil';
+    const displayName = profile.company_name || claimedPortfolio?.display_name || profile.full_name || user.email || 'Anunciante';
+    const accountLabel = getAccountTypeLabel(profile.account_type === 'imobiliaria' ? 'imobiliaria' : 'corretor');
     const effectivePublicSlug = profile.public_slug || buildProfessionalProfileSlug(profile, user.id);
     const publicPath = getPublicProfilePath(claimedPortfolio?.slug || effectivePublicSlug);
-    const profileImageUrl = profile.profile_image_url || DEFAULT_PROFESSIONAL_PHOTO;
+    const profileImageUrl = profile.profile_image_url || claimedPortfolio?.photo_url || DEFAULT_PROFESSIONAL_PHOTO;
     const bannerImageUrl = profile.banner_image_url || DEFAULT_PROFESSIONAL_BANNER;
     const professionalListings = (listings ?? []).map((listing) => toPropertyCardListing(listing, profile));
     const brokerGamification = computeBrokerGamification(listings ?? [], profile);
@@ -469,7 +472,7 @@ export default async function MinhaContaPage({
       activeCount: countCapacityActiveListings(listings ?? []),
       listings: listings ?? []
     });
-    const usageLabel = getDashboardUsageLabel(capacitySnapshot);
+    const usageLabel = pendingBroker ? 'Cadastro profissional pendente' : getDashboardUsageLabel(capacitySnapshot);
 
     return (
       <main className="bg-sand-50 py-8 dark:bg-slate-950">
@@ -478,7 +481,7 @@ export default async function MinhaContaPage({
             <div className="border-b border-sand-200 pb-4 dark:border-slate-800">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ocean-600">Conta profissional</p>
               <h1 className="mt-2 text-xl font-semibold text-slate-950 dark:text-white">{displayName}</h1>
-              <p className="mt-1 text-sm font-semibold text-slate-500">{getPlanLabel(profile.professional_plan, profile.account_type)}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">{pendingBroker ? accountLabel : getPlanLabel(profile.professional_plan, profile.account_type)}</p>
               <p className="mt-2 text-sm font-medium text-ocean-700 dark:text-ocean-200">{usageLabel}</p>
             </div>
             <nav className="mt-4 grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -487,12 +490,12 @@ export default async function MinhaContaPage({
                 ['Minha página pública', Globe2, publicPath, 'default'],
                 ['Meus anúncios', Home, '#anuncios', 'default'],
                 ['Importar carteira', FileSpreadsheet, '/mi-cuenta/importar', 'default'],
-                ['Editar perfil', Pencil, '/mi-cuenta/perfil', 'default'],
+                ['Editar perfil', Pencil, profileSettingsPath, 'default'],
                 ['Mensagens', MessageCircle, '/mi-cuenta/mensagens', 'default'],
                 ['IA e créditos', Sparkles, '/mi-cuenta/creditos', 'ai'],
                 ['Configurações', Settings, '/mi-cuenta/perfil', 'default'],
                 ['Zona de risco', AlertTriangle, '#zona-risco', 'danger']
-              ] as const).map(([label, Icon, href, kind], index) => (
+              ] as const).filter(([, , href]) => !pendingBroker || !['/mi-cuenta/importar', '/mi-cuenta/creditos'].includes(href)).map(([label, Icon, href, kind], index) => (
                 <Link
                   key={String(label)}
                   href={href}
@@ -536,6 +539,7 @@ export default async function MinhaContaPage({
                     <Eye className="h-4 w-4" aria-hidden="true" />
                     Ver página pública
                   </Link>
+                  {pendingBroker ? <Link href="#anuncios" className="inline-flex items-center rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">Revisar rascunhos</Link> : <>
                   <Link href="/anunciar" className="inline-flex items-center gap-2 rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Novo anúncio
@@ -544,9 +548,14 @@ export default async function MinhaContaPage({
                     <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
                     Importar carteira
                   </Link>
+                  </>}
                 </div>
               </div>
             </div>
+
+            {pendingBroker && <AccountNotice>
+              Seus rascunhos já estão disponíveis. Quando quiser, <Link href={profileSettingsPath} className="font-semibold underline">complete o perfil de corretor</Link> com seu CPF.
+            </AccountNotice>}
 
             {searchParams?.profile_success && (
               <AccountNotice>
@@ -629,6 +638,7 @@ export default async function MinhaContaPage({
               ))}
             </div>
 
+            {!pendingBroker && <>
             <BrokerPotilarScoreCard gamification={brokerGamification} />
 
             <ProfessionalProfilePanelCard
@@ -652,12 +662,14 @@ export default async function MinhaContaPage({
             />
             </div>
 
+            </>}
+
             <section id="anuncios" className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               {claimedPortfolioLink}
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                 <div>
                   <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Anúncios da conta</h3>
-                  <p className="mt-1 text-sm text-slate-500">Prévia interna da carteira publicada.</p>
+                  <p className="mt-1 text-sm text-slate-500">{pendingBroker ? 'Revise e edite os rascunhos da sua carteira.' : 'Prévia interna da carteira publicada.'}</p>
                   <p className="mt-2 text-sm font-semibold text-ocean-700">{usageLabel}</p>
                   <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     {listingSearch
@@ -693,6 +705,7 @@ export default async function MinhaContaPage({
                   const listingId = property.id.replace(/^user-/, '');
                   const rawListing = (listings ?? []).find((listing) => listing.id === listingId);
                   const avulso = rawListing ? isAvulsoListing(rawListing) : false;
+                  const isDraft = rawListing?.status === 'draft';
                   return (
                   <div key={property.id} className="space-y-3">
                     <PropertyCard
@@ -701,19 +714,19 @@ export default async function MinhaContaPage({
                       panelPreview
                       panelActions={
                         <>
-                          <Link
+                          {!isDraft && <Link
                             href={getListingHref(property)}
                             className="inline-flex items-center rounded-xl border border-sand-200 px-4 py-2.5 text-sm font-bold text-ocean-800 transition hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:text-sand-50"
                           >
                             Ver anúncio
-                          </Link>
+                          </Link>}
                           <Link
                             href={`/mi-cuenta/editar/${listingId}`}
                             className="inline-flex items-center rounded-xl border border-sand-200 px-4 py-2.5 text-sm font-bold text-ocean-800 transition hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:text-sand-50"
                           >
                             Editar
                           </Link>
-                          <form action={requestListingHighlight} className="flex flex-wrap items-center gap-2">
+                          {!isDraft && !pendingBroker && <form action={requestListingHighlight} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="id" value={listingId} />
                             {(['7_days', '15_days', '30_days'] as const).map((planId) => (
                               <button
@@ -727,11 +740,11 @@ export default async function MinhaContaPage({
                                 {PLANS.highlights[planId].days} dias
                               </button>
                             ))}
-                          </form>
+                          </form>}
                         </>
                       }
                     />
-                    {rawListing && (avulso || rawListing.status === 'needs_renewal' || rawListing.status === 'paused') && (
+                    {rawListing && (isDraft || avulso || rawListing.status === 'needs_renewal' || rawListing.status === 'paused') && (
                       <div className="rounded-xl border border-sand-200 bg-sand-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                         <p className="font-semibold text-slate-900 dark:text-white">{getStatusLabel(rawListing.status)}</p>
                         {avulso && (
@@ -984,10 +997,6 @@ export default async function MinhaContaPage({
         )}
 
         <div id="anuncios">
-          {claimedPortfolioLink}
-          {claimedPortfolio && <p className="mb-3 text-sm">
-            O CPF pode ser preenchido depois. <Link href="/mi-cuenta/ativar-corretor" className="font-semibold underline">Completar perfil de corretor</Link>
-          </p>}
           <AccountTabs active="anuncios" />
         </div>
 

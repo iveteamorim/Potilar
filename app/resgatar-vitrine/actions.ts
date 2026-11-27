@@ -68,5 +68,5 @@ export async function finishBrokerClaim(form: FormData) {
   if (error) redirect('/resgatar-vitrine?estado=erro');
   await admin.from('broker_claim_attempts').delete().eq('claim_hash', attempt.claim_hash);
   cookies().set(brokerVerifiedCookie, '', { path: '/resgatar-vitrine', maxAge: 0 });
-  redirect('/mi-cuenta#anuncios');
+  redirect('/mi-cuenta');
 }
