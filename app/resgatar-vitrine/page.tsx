@@ -36,6 +36,6 @@ export default async function ClaimBrokerPortfolio({ searchParams }: {searchPara
           <input type="password" name="password" minLength={8} maxLength={72} autoComplete="new-password" required className="block w-full rounded border px-3 py-2" />
         </label>}
         <button className="btn-primary">{needsPassword ? 'Criar senha e abrir Minha conta' : 'Vincular vitrine à minha conta'}</button>
-      </form> : <p>Este convite expirou, já foi usado ou não está disponível.</p>}
+      </form> : <ClaimStart sendFailed={searchParams.estado === 'envio'} />}
   </main>;
 }
