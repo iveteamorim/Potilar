@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { AlertTriangle } from 'lucide-react';
+import { cancelProfessionalSubscription, requestAccountDeletion } from '../actions';
 import { redirect } from 'next/navigation';
 import AccountTabs from '@/components/AccountTabs';
 import ProfileEditorForm from '@/components/ProfileEditorForm';
@@ -110,18 +112,63 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
             </p>
           )}
         </div>
-        <AccountTabs active="perfil" />
+        {isProfessional || portfolio ? (
+          <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
+        ) : <AccountTabs active="perfil" />}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
           email={user.email ?? ''}
           phone={profile?.phone ?? ''}
-          companyName={profile?.company_name ?? ''}
-          bio={profile?.bio ?? ''}
           publicSlug={publicSlug}
           accountType={profile?.account_type ?? 'particular'}
           userId={user.id}
           professionalFields={professionalFields}
         />
+        {(isProfessional || portfolio) && <section id="zona-risco" className="border border-red-200 bg-white p-5 shadow-sm dark:border-red-900 dark:bg-slate-900">
+          <div className="flex items-start gap-3">
+            <span className="rounded-2xl bg-red-50 p-3 text-red-700 dark:bg-red-950/40 dark:text-red-200">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Zona de risco</h3>
+              <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Ações sensíveis da conta profissional. Use apenas quando tiver certeza.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-4 lg:grid-cols-2">
+            <form action={cancelProfessionalSubscription} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
+              <h4 className="font-semibold text-red-800 dark:text-red-100">Cancelar assinatura</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Cancela o plano profissional na Potilar e transforma a conta em particular. Para confirmar, escreva CANCELAR.
+              </p>
+              <input
+                name="confirmation"
+                placeholder="CANCELAR"
+                className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
+              />
+              <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-700 px-4 text-sm font-semibold text-white">
+                Cancelar assinatura
+              </button>
+            </form>
+
+            <form action={requestAccountDeletion} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
+              <h4 className="font-semibold text-red-800 dark:text-red-100">Eliminar conta pública</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Retira a página profissional do ar e pausa seus anúncios. Para confirmar, escreva EXCLUIR.
+              </p>
+              <input
+                name="confirmation"
+                placeholder="EXCLUIR"
+                className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
+              />
+              <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-slate-950 dark:text-red-200">
+                Eliminar conta pública
+              </button>
+            </form>
+          </div>
+        </section>}
       </div>
     </main>
   );

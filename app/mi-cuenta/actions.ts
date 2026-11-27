@@ -39,11 +39,11 @@ export async function updateProfessionalProfile(formData: FormData) {
     .single();
 
   if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
-    redirect('/mi-cuenta?profile_error=not_professional');
+    redirect('/mi-cuenta?secao=perfil-publico&profile_error=not_professional');
   }
 
   if (creci.length < 3) {
-    redirect('/mi-cuenta?profile_error=creci');
+    redirect('/mi-cuenta?secao=perfil-publico&profile_error=creci');
   }
 
   const creciChanged = (profile.creci ?? '') !== creci;
@@ -66,13 +66,13 @@ export async function updateProfessionalProfile(formData: FormData) {
   }
 
   if (error) {
-    redirect(`/mi-cuenta?profile_error=${encodeURIComponent(error.message)}`);
+    redirect(`/mi-cuenta?secao=perfil-publico&profile_error=${encodeURIComponent(error.message)}`);
   }
 
   revalidatePath('/mi-cuenta');
   revalidatePath('/mi-cuenta/perfil');
   if (nextSlug) revalidatePath(`/anunciante/${nextSlug}`);
-  redirect('/mi-cuenta?profile_success=1');
+  redirect('/mi-cuenta?secao=perfil-publico&profile_success=1');
 }
 
 export async function updateListingContact(formData: FormData) {

@@ -373,8 +373,8 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
           </nav>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[300px_1fr]">
-          <aside className="h-fit border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mt-8 grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-y-5">
+          <aside className="h-fit border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-start-1 lg:row-start-2">
             {mapListingsWithBrand.length > 0 ? (
               <AdvertiserMapToggle items={mapListingsWithBrand} />
             ) : (
@@ -459,8 +459,8 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
             </form>
           </aside>
 
-          <div>
-            <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="lg:contents">
+            <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center lg:col-start-2 lg:row-start-1 lg:mb-0">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 Ordenar: <span className="text-ocean-800">Relevância</span>
               </p>
@@ -470,21 +470,23 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
               </span>
             </div>
 
-            {listings.length === 0 ? (
-              <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                Nenhum imóvel ativo no momento.
-              </div>
-            ) : visibleListings.length === 0 ? (
-              <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                Nenhum imóvel encontrado com esses filtros.
-              </div>
-            ) : (
-              <div className="grid gap-5">
-                {verifiedListings.map((property) => (
-                  <PropertyCard key={property.id} property={property} variant="horizontal" />
-                ))}
-              </div>
-            )}
+            <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+              {listings.length === 0 ? (
+                <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Nenhum imóvel ativo no momento.
+                </div>
+              ) : visibleListings.length === 0 ? (
+                <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Nenhum imóvel encontrado com esses filtros.
+                </div>
+              ) : (
+                <div className="grid gap-5">
+                  {verifiedListings.map((property) => (
+                    <PropertyCard key={property.id} property={property} variant="public-profile" />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

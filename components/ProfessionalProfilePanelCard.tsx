@@ -34,18 +34,16 @@ export default function ProfessionalProfilePanelCard({
       </div>
 
       <div className="flex items-start gap-4 border-b border-sand-200 px-5 py-5 dark:border-slate-800 sm:gap-5">
-        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-sand-200 bg-white shadow-sm dark:border-slate-700">
-          <img src={profileImageUrl} alt={`Foto de ${displayName}`} className="h-full w-full object-cover" />
+        <div className="flex shrink-0 flex-col items-center gap-2">
+          <div className="h-20 w-20 overflow-hidden rounded-full border border-sand-200 bg-white shadow-sm dark:border-slate-700">
+            <img src={profileImageUrl} alt={`Foto de ${displayName}`} className="h-full w-full object-cover" />
+          </div>
+          <ProfilePhotoQuickEdit publicSlug={publicSlug} />
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-lg font-semibold text-slate-950 dark:text-white">{displayName}</p>
-              <p className="mt-0.5 text-sm font-medium text-slate-600 dark:text-slate-300">{roleLabel}</p>
-            </div>
-            <ProfilePhotoQuickEdit publicSlug={publicSlug} />
-          </div>
+          <p className="truncate text-lg font-semibold text-slate-950 dark:text-white">{displayName}</p>
+          <p className="mt-0.5 text-sm font-medium text-slate-600 dark:text-slate-300">{roleLabel}</p>
 
           <div className="mt-3 flex flex-wrap gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-ocean-50 px-2.5 py-1 text-xs font-semibold text-ocean-800">

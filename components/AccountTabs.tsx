@@ -8,7 +8,7 @@ type AccountTabsProps = {
 };
 
 const accountTabs = [
-  { key: 'anuncios', label: 'Meus anúncios', shortLabel: 'Anúncios', href: '/mi-cuenta#anuncios', Icon: Home },
+  { key: 'anuncios', label: 'Meus anúncios', shortLabel: 'Anúncios', href: '/mi-cuenta?secao=anuncios#anuncios', Icon: Home },
   { key: 'favoritos', label: 'Favoritos', shortLabel: 'Favoritos', href: '/mi-cuenta/favoritos', Icon: Heart },
   { key: 'alertas', label: 'Alertas', shortLabel: 'Alertas', href: '/mi-cuenta/alertas', Icon: Bell },
   { key: 'perfil', label: 'Dados da conta', shortLabel: 'Conta', href: '/mi-cuenta/perfil', Icon: User },

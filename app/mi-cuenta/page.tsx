@@ -2,7 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AlertTriangle, BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pencil, Plus, Ruler, Search, Settings, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
+import { BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pause, Pencil, Plus, Ruler, Search, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SUPABASE_URL } from '@/lib/supabase/config';
@@ -14,8 +14,9 @@ import BrokerPotilarScoreCard from '@/components/BrokerPotilarScoreCard';
 import ListingMercadoPagoButton from '@/components/ListingMercadoPagoButton';
 import LogoutButton from '@/components/LogoutButton';
 import PropertyCard from '@/components/PropertyCard';
+import ListingActionMenu, { ConfirmListingDeleteButton } from '@/components/ListingActionMenu';
 import type { Property } from '@/data/properties';
-import { PLANS, formatPlanPrice, getFreeListingLimit, getHighlightLabel, getHighlightPrice } from '@/lib/plans';
+import { PLANS, formatPlanPrice, getFreeListingLimit, getHighlightPrice } from '@/lib/plans';
 import { SEARCH_ALERTS_ENABLED } from '@/lib/config';
 import { getListingHref } from '@/lib/listingUrls';
 import { getPaymentCode } from '@/lib/pix';
@@ -25,9 +26,7 @@ import { computeBrokerGamification } from '@/lib/brokerGamification';
 import { normalizeListingImageUrl, normalizeListingImageUrls } from '@/lib/imageUrls';
 import {
   cancelListingHighlight,
-  cancelProfessionalSubscription,
   deleteOwnListing,
-  requestAccountDeletion,
   requestListingHighlight,
   setMainImage,
   updateProfessionalProfile,
@@ -221,6 +220,7 @@ export default async function MinhaContaPage({
     subscription_error?: string;
     account_delete_error?: string;
     account_delete_requested?: string;
+    secao?: string;
     anuncio_q?: string;
     debug?: string;
   };
@@ -230,7 +230,15 @@ export default async function MinhaContaPage({
     data: { user }
   } = await supabase.auth.getUser();
 
-  if (!user) redirect('/login?next=/mi-cuenta');
+  const listingsPath = '/mi-cuenta?secao=anuncios';
+  const publicProfilePath = '/mi-cuenta?secao=perfil-publico';
+  const showListings = searchParams?.secao === 'anuncios' || searchParams?.anuncio_q !== undefined
+    || Boolean(searchParams?.listing_deleted || searchParams?.listing_paused || searchParams?.listing_reactivated
+      || searchParams?.listing_error || searchParams?.image_success || searchParams?.contact_success
+      || searchParams?.highlight_success || searchParams?.highlight_error || searchParams?.highlight_cancelled);
+  const showPublicProfile = ['perfil-publico', 'fotos'].includes(searchParams?.secao ?? '') || Boolean(searchParams?.profile_success || searchParams?.profile_error);
+  const activePath = showListings ? listingsPath : showPublicProfile ? publicProfilePath : '/mi-cuenta';
+  if (!user) redirect('/login?next=' + (activePath === '/mi-cuenta' ? activePath : encodeURIComponent(activePath)));
 
   let claimedPortfolio: { slug: string; display_name: string; photo_url: string | null; draft_rows: { title: string; notes: string[] }[] } | null = null;
   try {
@@ -435,6 +443,8 @@ export default async function MinhaContaPage({
 
   if (profile && (isProfessional || claimedPortfolio)) {
     const pendingBroker = !isProfessional;
+    const professionalView = pendingBroker && activePath === publicProfilePath ? '/mi-cuenta' : activePath;
+    const showOverview = professionalView === '/mi-cuenta';
     const profileSettingsPath = pendingBroker ? '/mi-cuenta/perfil#documentos' : '/mi-cuenta/perfil';
     const displayName = profile.company_name || claimedPortfolio?.display_name || profile.full_name || user.email || 'Anunciante';
     const accountLabel = getAccountTypeLabel(profile.account_type === 'imobiliaria' ? 'imobiliaria' : 'corretor');
@@ -487,24 +497,23 @@ export default async function MinhaContaPage({
             <nav className="mt-4 grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
               {([
                 ['Visão geral', BarChart3, '/mi-cuenta', 'default'],
-                ['Minha página pública', Globe2, publicPath, 'default'],
-                ['Meus anúncios', Home, '#anuncios', 'default'],
-                ['Importar carteira', FileSpreadsheet, '/mi-cuenta/importar', 'default'],
-                ['Editar perfil', Pencil, profileSettingsPath, 'default'],
+                ['Meus anúncios', Home, listingsPath, 'default'],
                 ['Mensagens', MessageCircle, '/mi-cuenta/mensagens', 'default'],
+                ['Minha página pública', Globe2, publicPath, 'default'],
+                ['Editar perfil público', Pencil, publicProfilePath, 'default'],
+                ['Importar carteira', FileSpreadsheet, '/mi-cuenta/importar', 'default'],
+                [pendingBroker ? 'Completar perfil de corretor' : 'Dados da conta', Pencil, profileSettingsPath, 'default'],
                 ['IA e créditos', Sparkles, '/mi-cuenta/creditos', 'ai'],
-                ['Configurações', Settings, '/mi-cuenta/perfil', 'default'],
-                ['Zona de risco', AlertTriangle, '#zona-risco', 'danger']
-              ] as const).filter(([, , href]) => !pendingBroker || !['/mi-cuenta/importar', '/mi-cuenta/creditos'].includes(href)).map(([label, Icon, href, kind], index) => (
+                ['Pagamentos', CreditCard, '/mi-cuenta/pagamentos', 'default']
+              ] as const).filter(([, , href]) => !pendingBroker || !['/mi-cuenta/importar', '/mi-cuenta/creditos', publicProfilePath].includes(href)).map(([label, Icon, href, kind]) => (
                 <Link
                   key={String(label)}
                   href={href}
+                  aria-current={href === professionalView ? 'page' : undefined}
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-sand-50 dark:hover:bg-slate-800 ${
                     kind === 'ai'
                       ? 'border border-ocean-100 bg-ocean-50 text-ocean-800 shadow-sm dark:border-ocean-900 dark:bg-ocean-950/40'
-                      : kind === 'danger'
-                        ? 'mt-2 border border-red-100 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200'
-                      : index === 0
+                      : href === professionalView
                         ? 'bg-ocean-50 text-ocean-800 dark:bg-ocean-950/40'
                         : ''
                   }`}
@@ -525,7 +534,7 @@ export default async function MinhaContaPage({
           </aside>
 
           <section className="space-y-6">
-            <div className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            {showOverview && <div className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Painel {accountLabel}</p>
@@ -539,7 +548,7 @@ export default async function MinhaContaPage({
                     <Eye className="h-4 w-4" aria-hidden="true" />
                     Ver página pública
                   </Link>
-                  {pendingBroker ? <Link href="#anuncios" className="inline-flex items-center rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">Revisar rascunhos</Link> : <>
+                  {pendingBroker ? <Link href={listingsPath} className="inline-flex items-center rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">Revisar rascunhos</Link> : <>
                   <Link href="/anunciar" className="inline-flex items-center gap-2 rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Novo anúncio
@@ -551,7 +560,7 @@ export default async function MinhaContaPage({
                   </>}
                 </div>
               </div>
-            </div>
+            </div>}
 
             {pendingBroker && <AccountNotice>
               Seus rascunhos já estão disponíveis. Quando quiser, <Link href={profileSettingsPath} className="font-semibold underline">complete o perfil de corretor</Link> com seu CPF.
@@ -625,6 +634,7 @@ export default async function MinhaContaPage({
               </AccountNotice>
             )}
 
+            {showOverview && <>
             <div className="grid gap-4 md:grid-cols-3">
               {[
                 ['Imóveis ativos', String(capacitySnapshot.activeCount)],
@@ -638,9 +648,10 @@ export default async function MinhaContaPage({
               ))}
             </div>
 
-            {!pendingBroker && <>
-            <BrokerPotilarScoreCard gamification={brokerGamification} />
+            {!pendingBroker && <BrokerPotilarScoreCard gamification={brokerGamification} />}
+            </>}
 
+            {!pendingBroker && professionalView === publicProfilePath && <>
             <ProfessionalProfilePanelCard
               displayName={displayName}
               accountLabel={accountLabel}
@@ -653,22 +664,18 @@ export default async function MinhaContaPage({
               publicSlug={effectivePublicSlug}
               updateAction={updateProfessionalProfile}
             />
-
-            <div id="imagens-perfil">
             <DemoProfileImageManager
               displayName={displayName}
               bannerImageUrl={bannerImageUrl}
               publicSlug={effectivePublicSlug}
             />
-            </div>
-
             </>}
 
-            <section id="anuncios" className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            {professionalView === listingsPath && <section id="anuncios" className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               {claimedPortfolioLink}
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                 <div>
-                  <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Anúncios da conta</h3>
+                  <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Meus anúncios</h3>
                   <p className="mt-1 text-sm text-slate-500">{pendingBroker ? 'Revise e edite os rascunhos da sua carteira.' : 'Prévia interna da carteira publicada.'}</p>
                   <p className="mt-2 text-sm font-semibold text-ocean-700">{usageLabel}</p>
                   <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -678,6 +685,7 @@ export default async function MinhaContaPage({
                   </p>
                 </div>
                 <form action="/mi-cuenta" className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-xl">
+                  <input type="hidden" name="secao" value="anuncios" />
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                     <input
@@ -692,7 +700,7 @@ export default async function MinhaContaPage({
                   </button>
                   {listingSearch && (
                     <Link
-                      href="/mi-cuenta#anuncios"
+                      href={listingsPath}
                       className="inline-flex h-11 items-center justify-center rounded-xl border border-sand-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:text-slate-200"
                     >
                       Limpar
@@ -706,6 +714,7 @@ export default async function MinhaContaPage({
                   const rawListing = (listings ?? []).find((listing) => listing.id === listingId);
                   const avulso = rawListing ? isAvulsoListing(rawListing) : false;
                   const isDraft = rawListing?.status === 'draft';
+                  const isPublished = rawListing?.status === 'approved' && rawListing.payment_status !== 'pix_pending';
                   return (
                   <div key={property.id} className="space-y-3">
                     <PropertyCard
@@ -714,7 +723,7 @@ export default async function MinhaContaPage({
                       panelPreview
                       panelActions={
                         <>
-                          {!isDraft && <Link
+                          {isPublished && <Link
                             href={getListingHref(property)}
                             className="inline-flex items-center rounded-xl border border-sand-200 px-4 py-2.5 text-sm font-bold text-ocean-800 transition hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:text-sand-50"
                           >
@@ -726,21 +735,35 @@ export default async function MinhaContaPage({
                           >
                             Editar
                           </Link>
-                          {!isDraft && !pendingBroker && <form action={requestListingHighlight} className="flex flex-wrap items-center gap-2">
-                            <input type="hidden" name="id" value={listingId} />
-                            {(['7_days', '15_days', '30_days'] as const).map((planId) => (
-                              <button
-                                key={planId}
-                                type="submit"
-                                name="featured_plan"
-                                value={planId}
-                                title={`${getHighlightLabel(planId)} - ${formatPlanPrice(getHighlightPrice(planId))}`}
-                                className="rounded-full bg-sun-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-sun-600"
-                              >
-                                {PLANS.highlights[planId].days} dias
-                              </button>
-                            ))}
-                          </form>}
+                          {isPublished && !pendingBroker && (
+                            <ListingActionMenu kind="highlight">
+                              <form action={requestListingHighlight} className="divide-y divide-sand-100 dark:divide-slate-800">
+                                <input type="hidden" name="id" value={listingId} />
+                                {(['7_days', '15_days', '30_days'] as const).map(planId => (
+                                  <button key={planId} type="submit" name="featured_plan" value={planId}
+                                    className="flex w-full items-baseline justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-bold text-slate-800 hover:bg-ocean-50 dark:text-slate-100 dark:hover:bg-slate-800">
+                                    <span>{PLANS.highlights[planId].days} dias</span>
+                                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{formatPlanPrice(getHighlightPrice(planId))}</span>
+                                  </button>
+                                ))}
+                              </form>
+                            </ListingActionMenu>
+                          )}
+                          <ListingActionMenu kind="more">
+                            {isPublished && (
+                              <form action={updateOwnListingStatus}>
+                                <input type="hidden" name="id" value={listingId} />
+                                <input type="hidden" name="action" value="pause" />
+                                <button type="submit" className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-ocean-50 dark:text-slate-100 dark:hover:bg-slate-800">
+                                  <Pause className="h-4 w-4" aria-hidden="true" /> Pausar anúncio
+                                </button>
+                              </form>
+                            )}
+                            <form action={deleteOwnListing}>
+                              <input type="hidden" name="id" value={listingId} />
+                              <ConfirmListingDeleteButton />
+                            </form>
+                          </ListingActionMenu>
                         </>
                       }
                     />
@@ -789,53 +812,8 @@ export default async function MinhaContaPage({
                   </div>
                 )}
               </div>
-            </section>
+            </section>}
 
-            <section id="zona-risco" className="border border-red-200 bg-white p-5 shadow-sm dark:border-red-900 dark:bg-slate-900">
-              <div className="flex items-start gap-3">
-                <span className="rounded-2xl bg-red-50 p-3 text-red-700 dark:bg-red-950/40 dark:text-red-200">
-                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Zona de risco</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Ações sensíveis da conta profissional. Use apenas quando tiver certeza.
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-4 lg:grid-cols-2">
-                <form action={cancelProfessionalSubscription} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
-                  <h4 className="font-semibold text-red-800 dark:text-red-100">Cancelar assinatura</h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Cancela o plano profissional na Potilar e transforma a conta em particular. Para confirmar, escreva CANCELAR.
-                  </p>
-                  <input
-                    name="confirmation"
-                    placeholder="CANCELAR"
-                    className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
-                  />
-                  <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-700 px-4 text-sm font-semibold text-white">
-                    Cancelar assinatura
-                  </button>
-                </form>
-
-                <form action={requestAccountDeletion} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
-                  <h4 className="font-semibold text-red-800 dark:text-red-100">Eliminar conta pública</h4>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Retira a página profissional do ar e pausa seus anúncios. Para confirmar, escreva EXCLUIR.
-                  </p>
-                  <input
-                    name="confirmation"
-                    placeholder="EXCLUIR"
-                    className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
-                  />
-                  <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-slate-950 dark:text-red-200">
-                    Eliminar conta pública
-                  </button>
-                </form>
-              </div>
-            </section>
           </section>
         </div>
       </main>

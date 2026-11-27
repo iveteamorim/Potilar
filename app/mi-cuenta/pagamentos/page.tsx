@@ -5,6 +5,7 @@ import { CreditCard, ExternalLink, Sparkles } from 'lucide-react';
 import AccountNotice from '@/components/AccountNotice';
 import AccountTabs from '@/components/AccountTabs';
 import AiCreditsPurchasePanel from '@/components/AiCreditsPurchasePanel';
+import { isProfessionalAccountType } from '@/lib/publicProfile';
 import { getHighlightLabel, formatPlanPrice } from '@/lib/plans';
 import { createClient } from '@/lib/supabase/server';
 
@@ -54,6 +55,9 @@ export default async function PagamentosPage({
 
   if (!user) redirect('/login?next=/mi-cuenta/pagamentos');
 
+  const { data: profile } = await supabase.from('profiles').select('account_type').eq('id', user.id).maybeSingle();
+  const isProfessional = isProfessionalAccountType(profile?.account_type);
+
   const listingsResult = await supabase
     .from('listings')
     .select('id,title,transaction,payment_status,payment_amount,payment_confirmed_at,featured_plan,featured_payment_status,featured_payment_amount,featured_starts_at,created_at')
@@ -90,7 +94,9 @@ export default async function PagamentosPage({
           </p>
         </div>
 
-        <AccountTabs active="pagamentos" />
+        {isProfessional ? (
+          <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
+        ) : <AccountTabs active="pagamentos" />}
 
         {searchParams?.pagamento === 'sucesso' && (
           <AccountNotice>Pagamento recebido. A confirmacao pode levar alguns instantes.</AccountNotice>

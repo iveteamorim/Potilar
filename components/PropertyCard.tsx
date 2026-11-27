@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Bath, BedDouble, Building2, Camera, Car, CheckCircle2, ChevronLeft, ChevronRight, Flag, Mail, MapPin, MessageCircle, Phone, Ruler, Share2 } from 'lucide-react';
+import { Bath, BedDouble, Building2, Camera, Car, CheckCircle2, ChevronLeft, ChevronRight, Flag, Mail, MapPin, MessageCircle, PawPrint, Phone, Ruler, Share2 } from 'lucide-react';
 import type { Property } from '@/data/properties';
 import { formatListingDateLabel } from '@/lib/dateLabels';
 import { formatPropertyCardTitle, getCleanPropertyTitle } from '@/lib/displayTitle';
@@ -44,10 +44,12 @@ function isProfessionalAdvertiser(property: Property) {
 
 function AdvertiserContactLine({
   property,
-  compact = false
+  compact = false,
+  profileCard = false
 }: {
   property: Property;
   compact?: boolean;
+  profileCard?: boolean;
 }) {
   if (!isProfessionalAdvertiser(property)) {
     return (
@@ -72,7 +74,7 @@ function AdvertiserContactLine({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('');
-  const avatarSize = compact ? 'h-8 w-8' : 'h-9 w-9';
+  const avatarSize = profileCard ? 'h-9 w-9' : compact ? 'h-8 w-8' : 'h-9 w-9';
 
   const avatar = (
     <span
@@ -96,14 +98,19 @@ function AdvertiserContactLine({
 
   const content = (
     <>
-      {avatar}
+      <span className="relative shrink-0">
+        {avatar}
+        {profileCard && property.advertiserCreciVerified && (
+          <CheckCircle2 className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-white fill-green-600 text-white" aria-hidden="true" />
+        )}
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1 text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">
+        <span className={`flex min-w-0 items-center gap-1 leading-tight text-slate-800 dark:text-slate-100 ${profileCard ? "text-sm font-bold" : "text-sm font-semibold"}`}>
           <span className="truncate">{displayName}</span>
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-[#2f80ed] text-white" aria-label="Verificado" />
+          {(!profileCard || property.advertiserCreciVerified) && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-[#2f80ed] text-white" aria-label="Verificado" />}
         </span>
-        <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-          {roleLabel}
+        <span className={`mt-0.5 block font-medium text-slate-500 dark:text-slate-400 ${profileCard ? "text-xs" : "text-[11px]"}`}>
+          {roleLabel}{profileCard && property.advertiserCreci && ` • ${/^creci\b/i.test(property.advertiserCreci) ? property.advertiserCreci : "CRECI " + property.advertiserCreci}`}
         </span>
       </span>
       {property.advertiserPublicSlug ? (
@@ -112,7 +119,7 @@ function AdvertiserContactLine({
     </>
   );
 
-  const className = 'mb-2.5 flex min-w-0 items-center gap-2.5';
+  const className = profileCard ? 'mb-2 flex min-w-0 items-center gap-2' : 'mb-2.5 flex min-w-0 items-center gap-2.5';
 
   if (!property.advertiserPublicSlug) {
     return <div className={className}>{content}</div>;
@@ -137,7 +144,7 @@ export default function PropertyCard({
   panelActions
 }: {
   property: Property;
-  variant?: 'grid' | 'horizontal' | 'compact';
+  variant?: 'grid' | 'horizontal' | 'compact' | 'public-profile';
   /** Vista interna do painel do anunciante: sem favorito nem contacto publico. */
   panelPreview?: boolean;
   panelActions?: ReactNode;
@@ -193,27 +200,32 @@ export default function PropertyCard({
   const hasPotilarChat = Boolean(property.ownerId) && !panelPreview;
   const hasContactActions = !panelPreview && (hasPotilarChat || Boolean(whatsappHref || phoneHref || emailHref));
   const showAdvertiserLine = !panelPreview;
-  const isHorizontal = variant === 'horizontal';
+  const isPublicProfile = variant === 'public-profile';
+  const isHorizontal = variant === 'horizontal' || isPublicProfile;
   const isCompact = variant === 'compact';
   const isPanelCard = panelPreview && isHorizontal;
-  const cardShellClassName = isHorizontal
-    ? `${cardClassName} md:grid ${isPanelCard ? 'md:h-[19rem] md:grid-cols-[minmax(260px,36%)_1fr]' : 'md:grid-cols-[minmax(200px,32%)_1fr]'} md:items-stretch`
+  const cardShellClassName = isPublicProfile
+    ? 'group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-sand-200 bg-white p-2 shadow-md dark:border-slate-800 dark:bg-slate-900 md:grid md:grid-cols-[minmax(0,30%)_minmax(0,1fr)] md:items-stretch'
+    : isHorizontal
+    ? `${isPanelCard ? cardClassName.replace('h-full ', '') : cardClassName} md:grid ${isPanelCard ? '!overflow-visible !transform-none p-1.5 [&:has(details[open])]:z-20 md:grid-cols-[minmax(0,32%)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(200px,32%)_1fr]'} md:items-stretch`
     : cardClassName;
-  const imageClassName = isHorizontal
+  const imageClassName = isPublicProfile
+    ? 'relative aspect-[16/9] w-full overflow-hidden rounded-xl md:aspect-auto md:h-full md:min-h-[13rem] md:rounded-r-none'
+    : isHorizontal
     ? isPanelCard
-      ? 'relative h-56 w-full overflow-hidden md:col-start-1 md:h-full'
+      ? 'relative h-44 w-full overflow-hidden rounded-lg md:col-start-1 md:h-56 md:self-start'
       : 'relative h-44 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[10.75rem]'
     : isCompact
       ? 'relative aspect-[8/5] w-full shrink-0 overflow-hidden'
       : 'relative h-60 w-full overflow-hidden lg:h-64';
-  const favoriteButtonClassName = isCompact
+  const favoriteButtonClassName = isPublicProfile ? 'h-9 w-9 bg-white shadow-sm' : isCompact
     ? 'h-8 w-8 shadow-md'
     : isHorizontal
       ? 'h-9 w-9 shadow-md'
       : 'h-10 w-10 shadow-md';
   const listingIdForChat = property.id.startsWith('user-') ? property.id.replace(/^user-/, '') : property.id;
-  const bodyPaddingClassName = isPanelCard
-    ? 'gap-3 p-5 md:p-6'
+  const bodyPaddingClassName = isPublicProfile ? 'gap-2 px-3 py-2.5 md:px-4' : isPanelCard
+    ? 'min-w-0 gap-2 p-3 md:p-4'
     : isHorizontal
       ? hasContactActions
         ? 'gap-2 px-3 pt-3 md:px-4 md:pt-4'
@@ -221,21 +233,21 @@ export default function PropertyCard({
     : isCompact
       ? 'gap-1.5 p-3'
       : 'gap-3 p-5';
-  const titleClassName = isPanelCard
-    ? 'text-xl md:text-2xl'
+  const titleClassName = isPublicProfile ? 'text-lg lg:text-xl' : isPanelCard
+    ? 'text-xl font-bold md:text-2xl xl:text-3xl'
     : isHorizontal
       ? 'text-lg md:text-xl'
     : isCompact
       ? 'text-base'
       : 'text-xl';
-  const priceClassName = isPanelCard
-    ? 'text-2xl md:text-3xl'
+  const priceClassName = isPublicProfile ? 'text-xl lg:text-2xl' : isPanelCard
+    ? 'text-2xl md:text-3xl xl:text-4xl'
     : isHorizontal
       ? 'text-xl md:text-[1.35rem]'
       : isCompact
         ? 'text-[1.15rem]'
         : 'text-[1.7rem]';
-  const specsClassName = isPanelCard
+  const specsClassName = isPublicProfile ? 'mt-1.5 gap-x-4 gap-y-1 text-xs sm:text-sm' : isPanelCard
     ? 'mt-3 gap-x-5 gap-y-2 text-sm'
     : isHorizontal
     ? 'mt-1.5 gap-x-4 gap-y-1 text-xs'
@@ -243,8 +255,8 @@ export default function PropertyCard({
       ? 'mt-1.5 gap-x-3 gap-y-1 text-xs'
       : 'mt-3 gap-x-5 gap-y-2 text-sm';
   const tagsClassName = isHorizontal ? 'mt-1.5' : isCompact ? 'mt-2' : 'mt-3';
-  const priceSectionClassName = isPanelCard
-    ? 'mt-auto border-t border-sand-100 pt-4 dark:border-slate-800'
+  const priceSectionClassName = isPublicProfile ? 'border-t border-sand-200 pt-2 dark:border-slate-800' : isPanelCard
+    ? 'border-t border-sand-100 pt-2 dark:border-slate-800'
     : isHorizontal
     ? 'mt-0 border-t border-sand-100 pt-2.5 dark:border-slate-800'
     : isCompact
@@ -253,7 +265,9 @@ export default function PropertyCard({
   const contactButtonClassName = isCompact || isHorizontal
     ? 'gap-1 px-1.5 py-1.5 text-[11px]'
     : 'gap-1.5 px-2 py-2 text-xs';
-  const primaryContactClassName = isHorizontal
+  const primaryContactClassName = isPublicProfile
+    ? 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold'
+    : isHorizontal
     ? `inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold ${contactButtonClassName}`
     : `inline-flex min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg font-semibold ${contactButtonClassName}`;
 
@@ -300,7 +314,7 @@ export default function PropertyCard({
   }
 
   const contactRow = (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className={isPublicProfile ? "flex min-w-0 flex-wrap items-center gap-2" : "flex min-w-0 items-center gap-1.5"}>
       {hasPotilarChat && (
         <ListingMessageButton
           listingId={listingIdForChat}
@@ -337,21 +351,23 @@ export default function PropertyCard({
           Email
         </a>
       ) : null}
-      <PropertyCardMoreMenu items={moreMenuItems} compact={isCompact || isHorizontal} />
+      <PropertyCardMoreMenu items={moreMenuItems} compact={!isPublicProfile && (isCompact || isHorizontal)} profileCard={isPublicProfile} />
     </div>
   );
 
   const contactActions = hasContactActions || showAdvertiserLine ? (
     <div
       className={
-        isHorizontal
+        isPublicProfile
+          ? 'mt-auto border-t border-sand-200 pt-2 dark:border-slate-800'
+          : isHorizontal
           ? 'mt-2 border-t border-sand-100 pt-2.5 dark:border-slate-800'
           : isCompact
             ? 'mt-auto border-t border-sand-100 p-2.5 dark:border-slate-800'
             : 'mt-auto border-t border-sand-100 p-4 dark:border-slate-800'
       }
     >
-      {showAdvertiserLine ? <AdvertiserContactLine property={property} compact={isCompact || isHorizontal} /> : null}
+      {showAdvertiserLine ? <AdvertiserContactLine property={property} compact={isCompact || isHorizontal} profileCard={isPublicProfile} /> : null}
       {hasContactActions ? contactRow : null}
     </div>
   ) : null;
@@ -364,7 +380,7 @@ export default function PropertyCard({
           <Image src={image} alt={imageAlt} fill className="object-cover transition duration-500 group-hover:scale-105" />
         )}
         {!panelPreview && (
-          <div className="absolute right-2 top-2 z-20">
+          <div className={isPublicProfile ? "absolute right-3 top-3 z-20" : "absolute right-2 top-2 z-20"}>
             <FavoriteButton
               propertyId={property.id}
               title={displayTitle}
@@ -379,10 +395,10 @@ export default function PropertyCard({
               {featuredLabel}
             </span>
           )}
-          <span className={`bg-sun-500 font-bold text-white ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
+          <span className={`bg-sun-500 font-bold text-white ${isPublicProfile ? 'rounded-md px-2 py-1 text-xs' : isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
             {property.transaction}
           </span>
-          <span className={`bg-white/95 font-bold text-slate-800 ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
+          <span className={`bg-white/95 font-bold text-slate-800 ${isPublicProfile ? 'rounded-md px-2 py-1 text-xs' : isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
             {property.propertyType}
           </span>
         </div>
@@ -396,7 +412,7 @@ export default function PropertyCard({
               type="button"
               onClick={showPreviousImage}
               className={`absolute left-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-800 shadow-sm transition hover:bg-white ${
-                isCompact ? 'h-6 w-6' : 'h-7 w-7'
+                isPublicProfile ? 'h-8 w-8' : isCompact ? 'h-6 w-6' : 'h-7 w-7'
               }`}
               aria-label="Ver foto anterior"
             >
@@ -406,7 +422,7 @@ export default function PropertyCard({
               type="button"
               onClick={showNextImage}
               className={`absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-800 shadow-sm transition hover:bg-white ${
-                isCompact ? 'h-6 w-6' : 'h-7 w-7'
+                isPublicProfile ? 'h-8 w-8' : isCompact ? 'h-6 w-6' : 'h-7 w-7'
               }`}
               aria-label="Ver próxima foto"
             >
@@ -420,11 +436,11 @@ export default function PropertyCard({
   const detailsBlock = (
     <>
         <div>
-          <h3 className={`${titleClassName} line-clamp-2 font-semibold leading-snug text-ocean-700 dark:text-ocean-200`}>
+          <h3 className={`${titleClassName} line-clamp-2 leading-snug ${isPublicProfile ? "font-bold text-blue-900 dark:text-blue-200" : "font-semibold text-ocean-700 dark:text-ocean-200"}`}>
             {cardTitle}
           </h3>
           <p
-            className={`${isHorizontal ? 'mt-1 text-xs' : isCompact ? 'mt-1 text-xs' : 'mt-1.5 text-sm'} flex items-center gap-1.5 text-slate-500 dark:text-slate-400`}
+            className={`${isPublicProfile ? 'mt-1.5 text-sm' : isHorizontal ? 'mt-1 text-xs' : isCompact ? 'mt-1 text-xs' : 'mt-1.5 text-sm'} flex items-center gap-1.5 text-slate-500 dark:text-slate-400`}
           >
             <MapPin className={`${isHorizontal ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0`} />
             {property.location}, RN
@@ -436,7 +452,7 @@ export default function PropertyCard({
           )}
         </div>
         <div className={priceSectionClassName}>
-          <span className={`block ${priceClassName} font-bold leading-tight text-ocean-800 dark:text-sand-50`}>
+          <span className={`block ${priceClassName} font-bold leading-tight ${isPublicProfile ? 'text-slate-900 dark:text-sand-50' : 'text-ocean-800 dark:text-sand-50'}`}>
             {formatPropertyPrice(property)}
           </span>
           <div className={`${specsClassName} flex flex-wrap items-center font-semibold text-slate-500 dark:text-slate-400`}>
@@ -486,7 +502,7 @@ export default function PropertyCard({
                   )}
                   {property.isPetFriendly && (
                     <span className="rounded-full bg-sand-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      Aceita pet
+                      {isPublicProfile && <PawPrint className="mr-1 inline-block h-3.5 w-3.5" aria-hidden="true" />} Aceita pet
                     </span>
                   )}
                 </>
@@ -515,7 +531,7 @@ export default function PropertyCard({
 
   if (isHorizontal) {
     const detailsColumn = (
-      <div className={`flex h-full min-h-0 flex-col ${bodyPaddingClassName} md:col-start-2`}>
+      <div className={`flex min-h-0 flex-col ${isPanelCard ? '' : 'h-full'} ${bodyPaddingClassName} md:col-start-2`}>
         {isUserListing ? (
           detailsBlock
         ) : (
@@ -524,7 +540,7 @@ export default function PropertyCard({
           </Link>
         )}
         {contactActions}
-        {panelActions ? <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-3">{panelActions}</div> : null}
+        {panelActions ? <div className="flex flex-wrap items-center gap-2 pt-1">{panelActions}</div> : null}
       </div>
     );
 
