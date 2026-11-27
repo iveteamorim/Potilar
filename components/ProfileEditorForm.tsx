@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatContactPhoneInput } from '@/lib/contactPhone';
 import { buildPublicProfileSlug, getPublicProfilePath } from '@/lib/publicProfile';
@@ -15,6 +15,7 @@ type Props = {
   publicSlug: string;
   accountType: string;
   userId: string;
+  professionalFields?: ReactNode;
 };
 
 function getAccountTypeLabel(accountType: string) {
@@ -31,7 +32,8 @@ export default function ProfileEditorForm({
   bio,
   publicSlug,
   accountType,
-  userId
+  userId,
+  professionalFields
 }: Props) {
   const router = useRouter();
   const isProfessional = accountType === 'corretor' || accountType === 'imobiliaria';
@@ -117,61 +119,64 @@ export default function ProfileEditorForm({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-      <form onSubmit={handleAccountSubmit} className="glass-card space-y-5 p-6">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Dados da conta</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Veja e edite seus dados basicos. Se trocar o email, precisa confirmar pelo codigo enviado.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
+      <div className="glass-card space-y-5 p-6">
+        <form onSubmit={handleAccountSubmit} className="space-y-5">
           <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Nome</label>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
+            <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Dados da conta</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Veja e edite seus dados basicos. Se trocar o email, precisa confirmar pelo codigo enviado.
+            </p>
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Tipo de conta</label>
-            <input
-              value={getAccountTypeLabel(accountType)}
-              disabled
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-sand-50 px-4 py-3 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Nome</label>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Tipo de conta</label>
+              <input
+                value={getAccountTypeLabel(accountType)}
+                disabled
+                className="mt-2 w-full rounded-2xl border border-sand-200 bg-sand-50 px-4 py-3 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Email</label>
+              <input
+                type="email"
+                value={accountEmail}
+                onChange={(event) => setAccountEmail(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Telefone</label>
+              <input
+                value={accountPhone}
+                onChange={(event) => setAccountPhone(formatContactPhoneInput(event.target.value))}
+                placeholder="+55 84 96972-4141"
+                inputMode="tel"
+                maxLength={20}
+                className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Email</label>
-            <input
-              type="email"
-              value={accountEmail}
-              onChange={(event) => setAccountEmail(event.target.value)}
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Telefone</label>
-            <input
-              value={accountPhone}
-              onChange={(event) => setAccountPhone(formatContactPhoneInput(event.target.value))}
-              placeholder="+55 84 96972-4141"
-              inputMode="tel"
-              maxLength={20}
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-          </div>
-        </div>
-
-        {accountStatus && <p className="text-sm font-semibold text-ocean-700">{accountStatus}</p>}
-        <button type="submit" disabled={accountLoading} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {accountLoading ? 'Salvando...' : 'Salvar dados'}
-        </button>
-      </form>
+          {accountStatus && <p className="text-sm font-semibold text-ocean-700">{accountStatus}</p>}
+          <button type="submit" disabled={accountLoading} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            {accountLoading ? 'Salvando...' : 'Salvar dados'}
+          </button>
+        </form>
+        {professionalFields}
+      </div>
 
       <section className="glass-card p-6">
         <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Perfil publico</h2>

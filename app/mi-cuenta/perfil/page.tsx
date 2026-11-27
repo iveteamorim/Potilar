@@ -67,6 +67,32 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   const creci = profile?.creci || portfolio?.creci || '';
   const documentLabel = profile?.account_type === 'imobiliaria' ? 'CNPJ' : 'CPF';
 
+  const professionalFields = (isProfessional || portfolio) && (
+    <form id="documentos" action={saveProfessionalCredentials} className="space-y-3 border-t border-sand-200 pt-4 dark:border-slate-700">
+    <h2 className="text-sm font-semibold">Dados profissionais</h2>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="block text-sm font-semibold">
+        {documentLabel}
+        {!document && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
+        <input name="document" defaultValue={document} inputMode="numeric" autoComplete="off"
+          required maxLength={18} className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
+      </label>
+      <label className="block text-sm font-semibold">
+        CRECI
+        {!creci && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
+        <input name="creci" defaultValue={creci} required minLength={3} maxLength={40}
+          className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
+        {creci && <span className="mt-1 block text-xs text-slate-500">
+          {profile?.creci_verified ? 'CRECI verificado pela Potilar.' : 'CRECI informado, aguardando verificação.'}
+        </span>}
+      </label>
+    </div>
+    {searchParams?.documentos === 'invalidos' && <p role="alert" className="text-sm text-red-700">Confira o {documentLabel} e o CRECI.</p>}
+    {searchParams?.documentos === 'salvos' && <p role="status" className="text-sm text-green-700">Dados profissionais salvos.</p>}
+    <button className="rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-800 dark:border-ocean-900 dark:text-ocean-200">Salvar dados profissionais</button>
+  </form>
+  );
+
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -85,29 +111,6 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
           )}
         </div>
         <AccountTabs active="perfil" />
-        {(isProfessional || portfolio) && <form id="documentos" action={saveProfessionalCredentials} className="glass-card space-y-4 p-6">
-          <h2 className="text-xl font-semibold">Dados profissionais</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-semibold">
-              {documentLabel}
-              {!document && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
-              <input name="document" defaultValue={document} inputMode="numeric" autoComplete="off"
-                required maxLength={18} className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
-            </label>
-            <label className="block text-sm font-semibold">
-              CRECI
-              {!creci && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
-              <input name="creci" defaultValue={creci} required minLength={3} maxLength={40}
-                className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
-              {creci && <span className="mt-1 block text-xs text-slate-500">
-                {profile?.creci_verified ? 'CRECI verificado pela Potilar.' : 'CRECI informado, aguardando verificação.'}
-              </span>}
-            </label>
-          </div>
-          {searchParams?.documentos === 'invalidos' && <p role="alert" className="text-sm text-red-700">Confira o {documentLabel} e o CRECI.</p>}
-          {searchParams?.documentos === 'salvos' && <p role="status" className="text-sm text-green-700">Dados profissionais salvos.</p>}
-          <button className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white">Salvar dados profissionais</button>
-        </form>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
           email={user.email ?? ''}
@@ -117,6 +120,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
           publicSlug={publicSlug}
           accountType={profile?.account_type ?? 'particular'}
           userId={user.id}
+          professionalFields={professionalFields}
         />
       </div>
     </main>
