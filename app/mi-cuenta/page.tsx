@@ -409,11 +409,11 @@ export default async function MinhaContaPage({
   const portfolioNotes = (claimedPortfolio?.draft_rows ?? []).filter(row => row.notes?.length);
   const claimedPortfolioLink = claimedPortfolio && (
     <div>
-    <Link href={`/vitrine/${claimedPortfolio.slug}`} className="mb-4 inline-block text-sm font-semibold underline">
-      Abrir vitrine p?blica de {claimedPortfolio.display_name}
+    <Link href={getPublicProfilePath(claimedPortfolio.slug)} className="mb-4 inline-block text-sm font-semibold underline">
+      Abrir vitrine pública de {claimedPortfolio.display_name}
     </Link>
     {portfolioNotes.length > 0 && <details className="mb-4 text-sm">
-      <summary className="cursor-pointer font-semibold">Observa??es do lote ({portfolioNotes.length} fichas)</summary>
+      <summary className="cursor-pointer font-semibold">Observações do lote ({portfolioNotes.length} fichas)</summary>
       <ul className="mt-2 list-disc space-y-2 pl-5">
         {portfolioNotes.map((row, index) => <li key={index}>
           <strong>{row.title}</strong> ? {row.notes.join(' ')}
@@ -436,7 +436,7 @@ export default async function MinhaContaPage({
     const displayName = profile?.company_name || profile?.full_name || user.email || 'Anunciante';
     const accountLabel = getAccountTypeLabel(profile.account_type as 'corretor' | 'imobiliaria');
     const effectivePublicSlug = profile.public_slug || buildProfessionalProfileSlug(profile, user.id);
-    const publicPath = getPublicProfilePath(effectivePublicSlug);
+    const publicPath = getPublicProfilePath(claimedPortfolio?.slug || effectivePublicSlug);
     const profileImageUrl = profile.profile_image_url || DEFAULT_PROFESSIONAL_PHOTO;
     const bannerImageUrl = profile.banner_image_url || DEFAULT_PROFESSIONAL_BANNER;
     const professionalListings = (listings ?? []).map((listing) => toPropertyCardListing(listing, profile));

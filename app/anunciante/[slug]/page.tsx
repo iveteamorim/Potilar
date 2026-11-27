@@ -9,6 +9,7 @@ import { fetchPublicAdvertiserProfile, type PublicAdvertiserProfileRow } from '@
 import { getDemoProfessionalListings } from '@/data/demoProfessionalProfiles';
 import { createClient } from '@/lib/supabase/server';
 import { enrichPublicListings } from '@/lib/advertiserProfiles';
+import { getPreparedBrokerPortfolio, getPreparedBrokerProfile } from '@/lib/preparedBrokerProfile.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnerPublicListings } from '@/lib/fetchApprovedListings';
 import { listingRowToProperty, type ListingRow } from '@/lib/listings';
@@ -30,7 +31,9 @@ type Profile = PublicAdvertiserProfileRow;
 type ProfileListings = Awaited<ReturnType<typeof getProfileListings>>;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const profile = await fetchPublicAdvertiserProfile(params.slug);
+  const { slug } = await params;
+  const portfolio = await getPreparedBrokerPortfolio(slug);
+  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
   if (!profile) {
     return { title: 'Anunciante não encontrado | Potilar' };
   }
@@ -38,6 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const displayName = profile.company_name || profile.full_name || 'Anunciante';
   return {
     title: `${displayName} | Potilar`,
+    ...(portfolio && !portfolio.owner_id ? { robots: { index: false, follow: false } } : {}),
     description: profile.bio || `Imóveis publicados por ${displayName} no Rio Grande do Norte.`
   };
 }
@@ -172,11 +176,19 @@ function buildTabHref(slug: string, tipo: string) {
 }
 
 export default async function AnunciantePage({ params, searchParams }: Props) {
-  const profile = await fetchPublicAdvertiserProfile(params.slug);
+  const { slug } = await params;
+  const portfolio = await getPreparedBrokerPortfolio(slug);
+  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
   if (!profile?.public_slug) notFound();
   const publicSlug = profile.public_slug;
 
-  const listings = await getProfileListings(profile.id);
+  let listings = profile.id ? await getProfileListings(profile.id) : [];
+  if (portfolio && listings.length) {
+    const { data: members } = await createAdminClient().from('broker_portfolio_listings')
+      .select('listing_id,listings!inner(status)').eq('portfolio_slug', publicSlug).eq('listings.status', 'approved');
+    const ids = new Set((members ?? []).map(member => member.listing_id));
+    listings = listings.filter(property => ids.has(property.id));
+  }
   const visibleListings = filterListings(listings, searchParams);
   const mapListings = visibleListings.length > 0 ? visibleListings : listings;
   const displayName = getProfileDisplayName(profile);

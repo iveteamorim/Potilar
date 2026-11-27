@@ -8,6 +8,13 @@ export function parseBrokerPortfolio(raw: string) {
   }
   const creci = String(batch.creci ?? '').trim();
   if (creci && !/^[a-zA-Z0-9/ -]{3,24}$/.test(creci)) throw new Error('CRECI inv?lido.');
+  const photoUrl = String(batch.photoUrl ?? '').trim() || null;
+  if (photoUrl) {
+    const url = new URL(photoUrl);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname.includes('.')) {
+      throw new Error('URL da foto inválida.');
+    }
+  }
   const catalog = String(batch.catalog ?? '');
   if (!/^https:\/\/wimobr\.com\/c\/[a-z0-9-]+$/.test(catalog)) throw new Error('Catálogo WimoBr inválido.');
   if (!Array.isArray(batch.drafts) || !batch.drafts.length || batch.drafts.length > 120) {
@@ -47,5 +54,5 @@ export function parseBrokerPortfolio(raw: string) {
       images
     };
   });
-  return { slug, name, catalog, creci, rows };
+  return { slug, name, catalog, creci, photoUrl, rows };
 }

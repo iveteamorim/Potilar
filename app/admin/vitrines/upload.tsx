@@ -30,6 +30,7 @@ export default function PortfolioUpload() {
     {error && <p role="alert">{error}</p>}
     {preview && <section className="space-y-3">
       <h2 className="font-semibold">{preview.name} · {preview.rows.length} fichas em rascunho</h2>
+      {preview.photoUrl && <img src={preview.photoUrl} alt={preview.name} className="h-20 w-20 rounded-full object-cover" />}
       {preview.creci && <p>CRECI informado na origem: {preview.creci}</p>}
       <ol className="list-decimal space-y-2 pl-6">
         {preview.rows.map(row => <li key={row.sourceUrl}>

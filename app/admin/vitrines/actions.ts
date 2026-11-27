@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { brokerClaimHash, brokerOrigin, newBrokerToken, requireBrokerAdmin } from '@/lib/brokerPortfolio.server';
+import { getPublicProfilePath } from '@/lib/publicProfile';
 import { parseBrokerPortfolio } from '@/lib/brokerPortfolio';
 
 export async function saveBrokerPortfolio(raw: string) {
@@ -13,7 +14,12 @@ export async function saveBrokerPortfolio(raw: string) {
       p_slug: batch.slug, p_name: batch.name, p_catalog: batch.catalog, p_rows: batch.rows, p_creci: batch.creci || null
     });
     if (error) return { error: error.message };
-    return { slug: batch.slug, publicUrl: brokerOrigin + '/vitrine/' + batch.slug };
+    if (batch.photoUrl) {
+      const photoResult = await admin.from('broker_portfolios').update({ photo_url: batch.photoUrl })
+        .eq('slug', batch.slug).is('owner_id', null);
+      if (photoResult.error) return { error: photoResult.error.message };
+    }
+    return { slug: batch.slug, publicUrl: brokerOrigin + getPublicProfilePath(batch.slug) };
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Não foi possível guardar o lote.' };
   }
