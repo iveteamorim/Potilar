@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnerPublicListings } from '@/lib/fetchApprovedListings';
 import { listingRowToProperty, type ListingRow } from '@/lib/listings';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = { title: 'Vitrine de corretor | Potilar' };
 
 export default async function BrokerShowcase({ params }: {params: {slug: string}}) {
