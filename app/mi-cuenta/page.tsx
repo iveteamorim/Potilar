@@ -83,6 +83,7 @@ function getSeasonalRenewalInfo(createdAt: string, now = new Date()) {
 }
 
 function getStatusLabel(status: string) {
+  if (status === 'draft') return 'Rascunho';
   const labels: Record<string, string> = {
     pending: 'Em revisão',
     approved: 'Publicado',
@@ -396,6 +397,31 @@ export default async function MinhaContaPage({
       : { data: [] };
   const statsByListingId = new Map((listingStats ?? []).map((row) => [row.listing_id, row]));
   const isProfessional = profile?.account_type === 'corretor' || profile?.account_type === 'imobiliaria';
+
+  let claimedPortfolio: { slug: string; display_name: string; draft_rows: { title: string; notes: string[] }[] } | null = null;
+  try {
+    const result = await createAdminClient().from('broker_portfolios').select('slug,display_name,draft_rows')
+      .eq('owner_id', user.id).maybeSingle();
+    claimedPortfolio = result.data;
+  } catch {
+    // The portfolio feature is optional in environments without the service role.
+  }
+  const portfolioNotes = (claimedPortfolio?.draft_rows ?? []).filter(row => row.notes?.length);
+  const claimedPortfolioLink = claimedPortfolio && (
+    <div>
+    <Link href={`/vitrine/${claimedPortfolio.slug}`} className="mb-4 inline-block text-sm font-semibold underline">
+      Abrir vitrine p?blica de {claimedPortfolio.display_name}
+    </Link>
+    {portfolioNotes.length > 0 && <details className="mb-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Observa??es do lote ({portfolioNotes.length} fichas)</summary>
+      <ul className="mt-2 list-disc space-y-2 pl-5">
+        {portfolioNotes.map((row, index) => <li key={index}>
+          <strong>{row.title}</strong> ? {row.notes.join(' ')}
+        </li>)}
+      </ul>
+    </details>}
+    </div>
+  );
   const professionalLabel = profile?.account_type === 'corretor' ? 'Corretor' : 'Imobiliária';
   const professionalPlanLabel =
     profile?.account_type === 'corretor'
@@ -627,6 +653,7 @@ export default async function MinhaContaPage({
             </div>
 
             <section id="anuncios" className="border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              {claimedPortfolioLink}
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                 <div>
                   <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Anúncios da conta</h3>
@@ -957,6 +984,10 @@ export default async function MinhaContaPage({
         )}
 
         <div id="anuncios">
+          {claimedPortfolioLink}
+          {claimedPortfolio && <p className="mb-3 text-sm">
+            O CPF pode ser preenchido depois. <Link href="/mi-cuenta/ativar-corretor" className="font-semibold underline">Completar perfil de corretor</Link>
+          </p>}
           <AccountTabs active="anuncios" />
         </div>
 
