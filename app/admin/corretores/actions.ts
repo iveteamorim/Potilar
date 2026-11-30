@@ -143,32 +143,43 @@ async function saveCorretorProfile(
     id: userId,
     email: input.login,
     full_name: input.fullName,
-    phone: input.phone,
     public_slug: buildPublicProfileSlug(input.fullName, userId)
   };
-  const asCorretor = {
-    ...base,
-    account_type: 'corretor',
-    advertiser_document: ready ? input.cpf : null,
-    creci: input.creci
-  };
 
-  let result = await admin.from('profiles').upsert(ready ? asCorretor : { ...base, account_type: 'particular' });
-  if (!result.error) {
-    return ready ? undefined : 'CPF e CRECI podem ser colocados depois.';
+  const saveParticular = () =>
+    admin.from('profiles').upsert({
+      ...base,
+      phone: input.phone,
+      account_type: 'particular'
+    });
+
+  const saveCorretor = (phone: string | null) =>
+    admin.from('profiles').upsert({
+      ...base,
+      phone,
+      account_type: 'corretor',
+      advertiser_document: input.cpf,
+      creci: input.creci
+    });
+
+  if (!ready) {
+    let result = await saveParticular();
+    if (result.error?.message.toLowerCase().includes('phone')) {
+      result = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
+    }
+    if (result.error) throw new Error(result.error.message);
+    return 'CPF e CRECI podem ser colocados depois.';
   }
 
-  const message = result.error.message.toLowerCase();
+  let result = await saveCorretor(input.phone);
+  const message = result.error?.message.toLowerCase() ?? '';
   if (message.includes('phone') || message.includes('unique') || message.includes('duplicate')) {
-    result = await admin.from('profiles').upsert({ ...(ready ? asCorretor : { ...base, account_type: 'particular' }), phone: null });
-    if (!result.error) return ready ? 'Conta criada sem telefone, porque esse número já está em outra conta.' : 'CPF e CRECI podem ser colocados depois.';
+    result = await saveCorretor(null);
   }
+  if (!result.error) return undefined;
 
-  if (message.includes('invalid_cpf') || message.includes('creci_required')) {
-    result = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
-    if (!result.error) return 'CPF e CRECI podem ser colocados depois.';
-  }
-
+  const retry = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
+  if (!retry.error) return 'CPF e CRECI podem ser colocados depois.';
   throw new Error(result.error?.message ?? 'Não foi possível salvar o perfil.');
 }
 
