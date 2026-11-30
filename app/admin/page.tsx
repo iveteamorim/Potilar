@@ -381,6 +381,9 @@ export default async function AdminPage({
           </div>
           <div className="flex flex-wrap gap-2">
           <Link href="/admin/vitrines" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Preparar vitrine de corretor</Link>
+          <Link href="/admin/corretores" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
+            Corretores
+          </Link>
           <Link href="/admin/leads" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
             Leads e importações
           </Link>

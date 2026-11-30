@@ -8,6 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import Header from '@/components/Header';
+import AdminReturnBanner from '@/components/AdminReturnBanner';
 import RouteFooter from '@/components/RouteFooter';
 import TouchLayout from '@/components/TouchLayout';
 import PwaRegister from '@/components/PwaRegister';
@@ -117,6 +118,7 @@ export default function RootLayout({
             {children}
           </div>
           <RouteFooter />
+          <AdminReturnBanner />
           <Analytics />
           <PwaRegister />
         </ThemeProvider>
