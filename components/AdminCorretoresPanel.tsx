@@ -58,9 +58,12 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
 
     try {
       const result = await createPendingCorretores(lines);
-      const skipped = result.skipped.length ? ` ${result.skipped.length} linha(s) ignorada(s).` : '';
-      setStatus(`${result.created} corretor(es) cadastrado(s) sem acesso.${skipped}`);
-      setLines('');
+      setStatus(
+        result.skipped.length
+          ? `${result.created} cadastrado(s). ${result.skipped.join(' ')}`
+          : `${result.created} corretor(es) cadastrado(s) sem acesso.`
+      );
+      if (result.created > 0) setLines('');
       router.refresh();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Não foi possível cadastrar.');
@@ -136,13 +139,13 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
       <form onSubmit={addBrokers} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <h2 className="text-lg font-semibold text-slate-950 dark:text-white">Cadastrar sem e-mail</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Um corretor por linha. CRECI e telefone são opcionais: Nome | CRECI | telefone
+          Um corretor novo por linha. Não altera contas que já existem. Formato: Nome | CRECI | telefone | CPF
         </p>
         <textarea
           value={lines}
           onChange={(event) => setLines(event.target.value)}
           rows={8}
-          placeholder={'Maria Silva | 12345-F | 84999990000\nJoão Souza | 67890-F\nAna Lima'}
+          placeholder={'Victor | 12345-F | 84999990000 | CPF'}
           className="mt-4 w-full rounded-2xl border border-sand-200 px-4 py-3 text-sm outline-none focus:border-ocean-700 dark:border-slate-700 dark:bg-slate-900"
         />
         <button

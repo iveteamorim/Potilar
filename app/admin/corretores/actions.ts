@@ -45,14 +45,31 @@ async function requireAdmin() {
   return { userId: user.id, admin: createAdminClient(), supabase };
 }
 
+function isValidCpf(value: string) {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+
+  const digitAt = (length: number) => {
+    const sum = digits
+      .slice(0, length)
+      .split('')
+      .reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
+    const remainder = sum % 11;
+    return remainder < 2 ? 0 : 11 - remainder;
+  };
+
+  return digitAt(9) === Number(digits[9]) && digitAt(10) === Number(digits[10]);
+}
+
 function parseBrokerLine(line: string) {
   const raw = line.trim();
   if (!raw) return null;
 
   const parts = raw.split('|').map((part) => part.trim());
   const fullName = parts[0] ?? '';
-  const creci = parts[1] || null;
+  const creci = parts[1] || '';
   const phoneDigits = (parts[2] ?? '').replace(/\D/g, '');
+  const cpf = (parts[3] ?? '').replace(/\D/g, '');
 
   if (fullName.length < 2) {
     return { error: `Nome curto demais: ${raw}` };
@@ -62,10 +79,15 @@ function parseBrokerLine(line: string) {
     return { error: `Nome longo demais: ${fullName.slice(0, 40)}` };
   }
 
+  if (creci.trim().length < 3 || !isValidCpf(cpf)) {
+    return { error: `${fullName}: falta CRECI e CPF válido. Use Nome | CRECI | telefone | CPF.` };
+  }
+
   return {
     full_name: fullName,
-    creci: creci && creci.length <= 40 ? creci : creci ? creci.slice(0, 40) : null,
-    phone: phoneDigits.length >= 8 ? phoneDigits : null
+    creci: creci.slice(0, 40),
+    phone: phoneDigits.length >= 8 ? phoneDigits : null,
+    cpf
   };
 }
 
@@ -118,7 +140,7 @@ async function loadAdminCreatedUser(admin: ReturnType<typeof createAdminClient>,
 async function saveCorretorProfile(
   admin: ReturnType<typeof createAdminClient>,
   userId: string,
-  input: { login: string; fullName: string; creci: string | null; phone: string | null }
+  input: { login: string; fullName: string; creci: string | null; phone: string | null; cpf: string }
 ) {
   const full = {
     id: userId,
@@ -126,6 +148,7 @@ async function saveCorretorProfile(
     full_name: input.fullName,
     phone: input.phone,
     account_type: 'corretor',
+    advertiser_document: input.cpf,
     creci: input.creci,
     public_slug: buildPublicProfileSlug(input.fullName, userId)
   };
@@ -193,14 +216,27 @@ export async function createPendingCorretores(lines: string) {
       continue;
     }
 
-    const note = await saveCorretorProfile(admin, data.user.id, {
-      login,
-      fullName: row.full_name,
-      creci: row.creci,
-      phone: row.phone
-    });
-    if (note) skipped.push(`${row.full_name}: ${note}`);
-    created += 1;
+    try {
+      const note = await saveCorretorProfile(admin, data.user.id, {
+        login,
+        fullName: row.full_name,
+        creci: row.creci,
+        phone: row.phone,
+        cpf: row.cpf
+      });
+      if (note) skipped.push(`${row.full_name}: ${note}`);
+      created += 1;
+    } catch (error) {
+      await admin.auth.admin.deleteUser(data.user.id);
+      const message = error instanceof Error ? error.message : 'não foi possível salvar o perfil';
+      skipped.push(
+        message.includes('INVALID_CPF')
+          ? `${row.full_name}: o CPF não é válido.`
+          : message.includes('CRECI_REQUIRED')
+            ? `${row.full_name}: falta o CRECI.`
+            : `${row.full_name}: ${message}`
+      );
+    }
   }
 
   revalidatePath('/admin/corretores');
