@@ -139,13 +139,13 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
       <form onSubmit={addBrokers} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <h2 className="text-lg font-semibold text-slate-950 dark:text-white">Cadastrar sem e-mail</h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Um corretor novo por linha. Não altera contas que já existem. Formato: Nome | CRECI | telefone | CPF
+          Um nome por linha já cria a conta. CRECI e telefone são opcionais. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
         </p>
         <textarea
           value={lines}
           onChange={(event) => setLines(event.target.value)}
           rows={8}
-          placeholder={'Victor | 12345-F | 84999990000 | CPF'}
+          placeholder={'Victor\nMaria Silva | 12345-F | 84999990000'}
           className="mt-4 w-full rounded-2xl border border-sand-200 px-4 py-3 text-sm outline-none focus:border-ocean-700 dark:border-slate-700 dark:bg-slate-900"
         />
         <button

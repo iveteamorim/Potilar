@@ -65,7 +65,7 @@ export default async function AdminCorretoresPage({
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Admin</p>
             <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">Corretores</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-              Cadastre quantos precisar sem e-mail. Abra o painel para deixar perfil e anúncios prontos. A senha só aparece quando você for entregar o acesso.
+              Cadastre quantos precisar só com o nome. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
             </p>
           </div>
           <Link href="/admin" className="inline-flex h-10 items-center rounded-2xl border border-ocean-200 px-4 text-sm font-semibold text-ocean-700">

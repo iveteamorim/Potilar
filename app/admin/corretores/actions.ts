@@ -79,15 +79,11 @@ function parseBrokerLine(line: string) {
     return { error: `Nome longo demais: ${fullName.slice(0, 40)}` };
   }
 
-  if (creci.trim().length < 3 || !isValidCpf(cpf)) {
-    return { error: `${fullName}: falta CRECI e CPF válido. Use Nome | CRECI | telefone | CPF.` };
-  }
-
   return {
     full_name: fullName,
-    creci: creci.slice(0, 40),
+    creci: creci.trim().length >= 3 ? creci.trim().slice(0, 40) : null,
     phone: phoneDigits.length >= 8 ? phoneDigits : null,
-    cpf
+    cpf: isValidCpf(cpf) ? cpf : ''
   };
 }
 
@@ -142,35 +138,38 @@ async function saveCorretorProfile(
   userId: string,
   input: { login: string; fullName: string; creci: string | null; phone: string | null; cpf: string }
 ) {
-  const full = {
+  const ready = Boolean(input.creci && input.creci.length >= 3 && isValidCpf(input.cpf));
+  const base = {
     id: userId,
     email: input.login,
     full_name: input.fullName,
     phone: input.phone,
-    account_type: 'corretor',
-    advertiser_document: input.cpf,
-    creci: input.creci,
     public_slug: buildPublicProfileSlug(input.fullName, userId)
   };
+  const asCorretor = {
+    ...base,
+    account_type: 'corretor',
+    advertiser_document: ready ? input.cpf : null,
+    creci: input.creci
+  };
 
-  let result = await admin.from('profiles').upsert(full);
-  if (!result.error) return undefined;
+  let result = await admin.from('profiles').upsert(ready ? asCorretor : { ...base, account_type: 'particular' });
+  if (!result.error) {
+    return ready ? undefined : 'CPF e CRECI podem ser colocados depois.';
+  }
 
   const message = result.error.message.toLowerCase();
   if (message.includes('phone') || message.includes('unique') || message.includes('duplicate')) {
-    result = await admin.from('profiles').upsert({ ...full, phone: null });
-    if (!result.error) return 'Conta criada sem telefone, porque esse número já está em outra conta.';
+    result = await admin.from('profiles').upsert({ ...(ready ? asCorretor : { ...base, account_type: 'particular' }), phone: null });
+    if (!result.error) return ready ? 'Conta criada sem telefone, porque esse número já está em outra conta.' : 'CPF e CRECI podem ser colocados depois.';
   }
 
-  result = await admin.from('profiles').upsert({
-    id: userId,
-    email: input.login,
-    full_name: input.fullName,
-    account_type: 'corretor'
-  });
+  if (message.includes('invalid_cpf') || message.includes('creci_required')) {
+    result = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
+    if (!result.error) return 'CPF e CRECI podem ser colocados depois.';
+  }
 
-  if (!result.error) return 'Conta criada. CRECI ou telefone não foram gravados no perfil.';
-  throw new Error(result.error.message);
+  throw new Error(result.error?.message ?? 'Não foi possível salvar o perfil.');
 }
 
 export async function createPendingCorretores(lines: string) {
@@ -228,14 +227,7 @@ export async function createPendingCorretores(lines: string) {
       created += 1;
     } catch (error) {
       await admin.auth.admin.deleteUser(data.user.id);
-      const message = error instanceof Error ? error.message : 'não foi possível salvar o perfil';
-      skipped.push(
-        message.includes('INVALID_CPF')
-          ? `${row.full_name}: o CPF não é válido.`
-          : message.includes('CRECI_REQUIRED')
-            ? `${row.full_name}: falta o CRECI.`
-            : `${row.full_name}: ${message}`
-      );
+      skipped.push(`${row.full_name}: ${error instanceof Error ? error.message : 'não foi possível salvar o perfil'}`);
     }
   }
 
