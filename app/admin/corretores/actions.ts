@@ -348,7 +348,7 @@ async function refreshAdminSession(refreshToken: string) {
   if (!response.ok) return null;
   const payload = (await response.json()) as { access_token?: string; refresh_token?: string };
   if (!payload.access_token || !payload.refresh_token) return null;
-  return payload;
+  return { access_token: payload.access_token, refresh_token: payload.refresh_token };
 }
 
 export async function returnToAdmin() {
