@@ -148,12 +148,14 @@ export function getCleanPropertyTitle(property: Pick<Property, 'title' | 'locati
 
   for (let index = 0; index < 4; index += 1) {
     for (const place of repeatedPlaces) {
-      title = title.replace(new RegExp(`,?\\s*${place}\\s*$`, 'i'), '');
+      const shortened = title.replace(new RegExp(`,?\\s*${place}\\s*$`, 'i'), '');
+      if (!/\s+(?:de|do|da|dos|das)\s*$/i.test(shortened)) title = shortened;
     }
 
     if (property.location) {
       const location = escapeRegExp(property.location.trim());
-      title = title.replace(new RegExp(`,?\\s*${location}\\s*$`, 'i'), '');
+      const shortened = title.replace(new RegExp(`,?\\s*${location}\\s*$`, 'i'), '');
+      if (!/\s+(?:de|do|da|dos|das)\s*$/i.test(shortened)) title = shortened;
     }
   }
 

@@ -34,7 +34,7 @@ create table public.broker_claim_attempts (
 );
 alter table public.broker_claim_attempts enable row level security;
 revoke all on public.broker_claim_attempts from anon, authenticated;
-grant select, insert, delete on public.broker_claim_attempts to service_role;
+grant select, insert, update, delete on public.broker_claim_attempts to service_role;
 
 create function public.prepare_broker_portfolio(p_slug text, p_name text, p_catalog text, p_rows jsonb, p_creci text default null)
 returns void language plpgsql security definer set search_path = '' as $$

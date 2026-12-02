@@ -9,7 +9,6 @@ import PropertyCard from '@/components/PropertyCard';
 import ShareButtons from '@/components/ShareButtons';
 import FavoriteButton from '@/components/FavoriteButton';
 import ListingViewTracker from '@/components/ListingViewTracker';
-import ListingPrecoJustoSection from '@/components/ListingPrecoJustoSection';
 import WhatsAppStatLink from '@/components/WhatsAppStatLink';
 import ListingMessageButton from '@/components/ListingMessageButton';
 import { getPublicProfilePath } from '@/lib/publicProfile';
@@ -252,12 +251,14 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
       addressLocality: property.location,
       addressRegion: 'RN'
     },
-    offers: {
-      '@type': 'Offer',
-      price: property.price,
-      priceCurrency: 'BRL',
-      availability: 'https://schema.org/InStock'
-    }
+    ...(property.price > 0 && {
+      offers: {
+        '@type': 'Offer',
+        price: property.price,
+        priceCurrency: 'BRL',
+        availability: 'https://schema.org/InStock'
+      }
+    })
   };
 
   const specIcons = [
@@ -448,15 +449,15 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
             <div className="shrink-0 sm:text-right">
               <div className="flex items-center gap-3 sm:justify-end">
                 <p className="text-[1.35rem] font-bold leading-none text-ocean-950 dark:text-white sm:text-[1.65rem]">
-                  {new Intl.NumberFormat('pt-BR', {
+                  {property.price > 0 ? new Intl.NumberFormat('pt-BR', {
                     style: 'currency',
                     currency: 'BRL',
                     maximumFractionDigits: 0
-                  }).format(property.price)}
-                  {property.transaction === 'Temporada' && property.pricePeriod ? (
+                  }).format(property.price) : 'Sob consulta'}
+                  {property.price > 0 && property.transaction === 'Temporada' && property.pricePeriod ? (
                     <span className="text-sm font-medium text-slate-400"> / {property.pricePeriod}</span>
                   ) : null}
-                  {property.transaction === 'Aluguel' ? <span className="text-sm font-medium text-slate-400"> / mês</span> : null}
+                  {property.price > 0 && property.transaction === 'Aluguel' ? <span className="text-sm font-medium text-slate-400"> / mês</span> : null}
                 </p>
                 <FavoriteButton propertyId={property.id} title={displayTitle} variant="icon" />
               </div>
@@ -479,7 +480,6 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
             </p>
           )}
         </div>
-        <ListingPrecoJustoSection property={property} />
         <section className="space-y-4">
           <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">{property.description}</p>
           {property.features.length > 0 && (

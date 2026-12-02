@@ -50,7 +50,10 @@ export default async function AdminCorretoresPage({
         creci: text('creci'),
         phone: text('phone'),
         loginEmail: user.email,
-        accessGrantedAt: text('access_granted_at')
+        canSetAgency: user.canSetAgency,
+        accessActivated: user.app_metadata.potilar_prepared_broker === true,
+        accessGrantedAt: typeof user.app_metadata.potilar_access_activated_at === 'string'
+          ? user.app_metadata.potilar_access_activated_at : text('access_granted_at')
       } satisfies AdminCorretorItem;
     });
   } catch (error) {
@@ -65,7 +68,7 @@ export default async function AdminCorretoresPage({
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Admin</p>
             <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">Corretores</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-              Cadastre quantos precisar só com o nome. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
+              Cadastre corretores e imobiliárias só com o nome. Os documentos profissionais podem ser preenchidos depois em Minha conta.
             </p>
           </div>
           <Link href="/admin" className="inline-flex h-10 items-center rounded-2xl border border-ocean-200 px-4 text-sm font-semibold text-ocean-700">

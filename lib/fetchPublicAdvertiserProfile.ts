@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isPendingPreparedAgency } from '@/lib/adminCreatedBroker';
 import { getDemoProfessionalProfile } from '@/data/demoProfessionalProfiles';
 import { fillMissingCreciFromAuth } from '@/lib/creciFromAuth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -67,6 +68,16 @@ async function queryProfileFromRpc(supabase: SupabaseClient, slug: string) {
 }
 
 async function withRecoveredCreci(profile: PublicAdvertiserProfileRow, fallbackSlug: string) {
+  if (profile.account_type !== 'imobiliaria') {
+    try {
+      const { data } = await createAdminClient().auth.admin.getUserById(profile.id);
+      if (data.user && isPendingPreparedAgency(data.user, profile.account_type)) {
+        return withFallbackFields({ ...profile, account_type: 'imobiliaria' }, fallbackSlug);
+      }
+    } catch {
+      // Keep the public profile available if Auth is unavailable.
+    }
+  }
   const [hydrated] = await fillMissingCreciFromAuth([profile]);
   return withFallbackFields(hydrated, fallbackSlug);
 }

@@ -278,7 +278,7 @@ export default async function ImoveisPage({
               </Suspense>
             </div>
             <Suspense fallback={<div className="glass-card h-40 animate-pulse" />}>
-              <PaginatedPropertyList items={filtered} variant="horizontal" />
+              <PaginatedPropertyList items={filtered} variant="public-profile" />
             </Suspense>
           </section>
         </div>

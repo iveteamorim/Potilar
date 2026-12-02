@@ -1,7 +1,12 @@
+import { hasPendingProfessionalDocuments } from '@/lib/adminCreatedBroker';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, Globe2, Link2, Pencil, PlugZap, ShieldCheck, Upload } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, Globe2, Link2, Upload } from 'lucide-react';
+import { notFound } from 'next/navigation';
+import { requireBrokerAdmin } from '@/lib/brokerPortfolio.server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { importPendingBrokerCsv } from '@/app/admin/vitrines/actions';
 import { createClient } from '@/lib/supabase/server';
 import { importListingsFromCsv, importListingsFromPortal, importListingsFromXml } from './actions';
 import { SpreadsheetImportForm } from './SpreadsheetImportForm';
@@ -10,49 +15,16 @@ export const metadata: Metadata = {
   title: 'Importar carteira | Potilar'
 };
 
-const options = [
-  {
-    title: 'XML do portal ou CRM',
-    text: 'A forma mais rapida: cole o feed XML do seu site, portal ou CRM para importar a carteira.',
-    Icon: Link2,
-    active: true
-  },
-  {
-    title: 'Excel ou CSV',
-    text: 'Cole uma planilha exportada do Excel, Google Sheets ou sistema interno.',
-    Icon: FileSpreadsheet,
-    active: true
-  },
-  {
-    title: 'Outro portal compativel',
-    text: 'Cole a pagina publica da sua imobiliaria. A importacao depende dos dados que o portal permite ler.',
-    Icon: Globe2,
-    active: false
-  },
-  {
-    title: 'Conectar CRM',
-    text: 'Tecimob, Vista, Jetimob, Kenlo, InGaia e outros entram por XML, planilha ou integracao assistida.',
-    Icon: PlugZap,
-    active: false
-  },
-  {
-    title: 'Criar manualmente',
-    text: 'Continue cadastrando um anuncio por vez quando precisar de controle total.',
-    Icon: Pencil,
-    active: true,
-    href: '/anunciar'
-  }
-];
-
-const steps = [
-  ['1. Escolha o metodo', 'Selecione a forma mais conveniente para importar seus imoveis.'],
-  ['2. Envie os dados', 'Cole o XML, a planilha ou o link publico para verificacao.'],
-  ['3. Revise antes de publicar', 'Os imoveis importados ficam pendentes para conferencia no painel.'],
-  ['4. Publique com controle', 'Aprovamos todos de uma vez ou apenas os anuncios corretos.']
-];
+const methods = [
+  { id: 'xml', title: 'Link XML', Icon: Link2 },
+  { id: 'planilha', title: 'Planilha ou CSV', Icon: FileSpreadsheet },
+  { id: 'portal', title: 'Link de outro portal', Icon: Globe2 }
+] as const;
 
 function getErrorMessage(error?: string, limit?: string, available?: string) {
   if (!error) return null;
+  if (error === 'launch_import') return 'N\u00e3o foi poss\u00edvel enviar o lote para revis\u00e3o. Tente novamente.';
+  if (error === 'launch_no_rows') return 'Nenhum im\u00f3vel novo foi importado. As fichas j\u00e1 existem ou o cupo de 20 foi usado.';
   if (error === 'plan_required') return 'A importacao respeita o mesmo limite de imoveis ativos da publicacao manual.';
   if (error === 'import_limit') {
     const limitText = limit ? `Seu limite atual e de ${limit} imoveis ativos.` : 'Voce atingiu o limite de imoveis ativos.';
@@ -72,8 +44,17 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
 export default async function ImportarPage({
   searchParams
 }: {
-  searchParams?: { available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string };
+  searchParams?: { available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string; vitrine?: string; imported?: string; importError?: string };
 }) {
+  const slug = searchParams?.vitrine;
+  let pendingBrokerName: string | null = null;
+  if (slug) {
+    await requireBrokerAdmin();
+    const { data, error } = await createAdminClient().from('broker_portfolios')
+      .select('display_name').eq('slug', slug).is('owner_id', null).maybeSingle();
+    if (error || !data) notFound();
+    pendingBrokerName = data.display_name;
+  } else {
   const supabase = createClient();
   const {
     data: { user }
@@ -87,97 +68,52 @@ export default async function ImportarPage({
     .eq('id', user.id)
     .single();
 
+  if (hasPendingProfessionalDocuments(user, profile?.account_type)) redirect('/mi-cuenta/perfil#documentos');
   if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
     redirect('/mi-cuenta');
+  }
   }
 
   const errorMessage = getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
   const portalImportNeedsFallback = searchParams?.error === 'portal_fetch' || searchParams?.error === 'portal_empty';
 
+  const requestedMethod = searchParams?.source ??
+    (searchParams?.error?.startsWith('portal_') ? 'portal' : searchParams?.error === 'empty' || searchParams?.success ? 'planilha' : 'xml');
+  const method = slug ? 'planilha' : methods.find((item) => item.id === requestedMethod)?.id ?? 'xml';
+  const isPortal = method === 'portal';
+
   return (
     <main className="section-padding">
-      <div className="mx-auto max-w-7xl space-y-8">
-        <Link href="/mi-cuenta" className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-700">
-          <ArrowLeft className="h-4 w-4" />
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Link href={slug ? '/mi-cuenta?vitrine=' + encodeURIComponent(slug) : '/mi-cuenta'} className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-700 dark:text-ocean-200">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Voltar para minha conta
         </Link>
 
-        <section className="overflow-hidden rounded-[2rem] border border-sand-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-          <div className="grid gap-0 lg:grid-cols-[1fr_380px]">
-            <div className="p-6 sm:p-8 lg:p-10">
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Importacao profissional</p>
-              <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight text-slate-950 dark:text-white">
-                Importe todos os seus imoveis em poucos minutos
-              </h1>
-              <p className="mt-4 max-w-3xl text-base leading-8 text-slate-600 dark:text-slate-300">
-                Traga sua carteira de imoveis para a Potilar sem precisar cadastrar um por um. XML e planilha sao os caminhos mais rapidos; portais e CRMs podem ser verificados quando disponibilizam dados publicos.
-              </p>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-500 dark:text-slate-400">
-                Todos os anuncios importados entram em revisao antes da publicacao, com controle para aprovar tudo ou selecionar apenas os imoveis corretos.
-              </p>
-              <div className="mt-6 inline-flex max-w-xl items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
-                <span>
-                  <strong>Seguro e confiavel:</strong> seus dados ficam protegidos e sao usados apenas para importar sua carteira.
-                </span>
-              </div>
-            </div>
+        <header className="text-center">
+          <h1 className="text-3xl font-bold text-slate-950 dark:text-white sm:text-4xl">Importar carteira</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Revise os im&oacute;veis importados antes de publicar.</p>
+        </header>
 
-            <div className="border-t border-sand-200 bg-ocean-50/70 p-6 dark:border-slate-800 dark:bg-ocean-950/30 lg:border-l lg:border-t-0 lg:p-8">
-              <div className="rounded-3xl bg-white/80 p-6 shadow-sm ring-1 ring-ocean-100 dark:bg-slate-950/70 dark:ring-ocean-900">
-                <Upload className="h-10 w-10 text-ocean-700 dark:text-ocean-200" />
-                <h2 className="mt-5 text-xl font-semibold text-slate-950 dark:text-white">Ja anuncia em outro portal ou CRM?</h2>
-                <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
-                  Nao perca horas cadastrando tudo novamente. A Potilar ajuda voce a importar, revisar e publicar sua carteira com mais controle.
-                </p>
-                <div className="mt-5 space-y-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-                  {['XML e planilha para importacao rapida', 'Portais compativeis com verificacao', 'Revisao antes da publicacao'].map((item) => (
-                    <p key={item} className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-ocean-700 dark:text-ocean-200" />
-                      {item}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+        {pendingBrokerName && <p className="text-center text-sm font-semibold text-ocean-700">Modo administrador &middot; {pendingBrokerName}</p>}
+        {!slug && <nav aria-label="M&eacute;todos de importa&ccedil;&atilde;o" className="grid grid-cols-3 divide-x divide-sand-200 overflow-hidden rounded-xl border border-sand-200 dark:divide-slate-700 dark:border-slate-700">
+          {methods.map(({ id, title, Icon }) => (
+            <Link key={id} href={id === 'xml' ? '/mi-cuenta/importar' : '/mi-cuenta/importar?source=' + id}
+              aria-current={method === id ? 'page' : undefined}
+              className={'flex min-h-11 items-center justify-center gap-1.5 px-2 py-2 text-center text-xs font-semibold transition sm:gap-2 sm:text-sm ' +
+                (method === id ? 'bg-ocean-100 text-ocean-800 dark:bg-ocean-950 dark:text-ocean-100' : 'bg-white text-slate-700 hover:bg-sand-50 dark:bg-slate-900 dark:text-slate-200')}
+            >
+              <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
+              {title}
+            </Link>
+          ))}
+        </nav>}
 
-          <div className="grid gap-4 border-t border-sand-200 bg-sand-50/60 p-6 dark:border-slate-800 dark:bg-slate-900/30 sm:grid-cols-2 lg:grid-cols-5 lg:p-8">
-            {options.map(({ title, text, Icon, active, href }) => {
-              const content = (
-                <div className="h-full rounded-2xl border border-sand-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-ocean-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-950">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="rounded-2xl bg-ocean-50 p-3 text-ocean-700 dark:bg-ocean-950/40 dark:text-ocean-200">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    {title.startsWith('XML') && (
-                      <span className="rounded-full bg-ocean-700 px-3 py-1 text-[11px] font-semibold text-white">Mais usado</span>
-                    )}
-                  </div>
-                  <h2 className="mt-5 text-base font-semibold text-slate-950 dark:text-white">{title}</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{text}</p>
-                  <p className={`mt-4 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-200'}`}>
-                    {active ? 'Disponivel' : 'Verificacao assistida'}
-                  </p>
-                </div>
-              );
-
-              return href ? (
-                <Link key={title} href={href}>
-                  {content}
-                </Link>
-              ) : (
-                <div key={title}>{content}</div>
-              );
-            })}
-          </div>
-
-          <div className="space-y-4 px-6 pb-6 lg:px-8 lg:pb-8">
             {searchParams?.success && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
                 {searchParams.success} anuncios importados por {searchParams.source === 'xml' ? 'XML' : searchParams.source === 'portal' ? 'portal' : 'planilha'} e enviados para revisao.
                 {searchParams.skipped && Number(searchParams.skipped) > 0
-                  ? ` Os ${searchParams.skipped} restantes ficaram de fora porque ultrapassam seu limite atual. Nenhuma cobranca foi criada.`
+                  ? ` Os ${searchParams.skipped} restantes ficaram de fora por duplicidade ou pelo limite de importação. Nenhuma cobranca foi criada.`
                   : ''}
               </div>
             )}
@@ -202,102 +138,38 @@ export default async function ImportarPage({
                 </p>
               </div>
             )}
-          </div>
-        </section>
 
-        <section className="space-y-5">
-          <h2 className="text-center text-2xl font-semibold text-slate-950 dark:text-white">Escolha uma opcao para comecar</h2>
 
-          <form action={importListingsFromXml} className="grid gap-5 rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:grid-cols-[1fr_280px_160px] lg:items-end lg:p-6">
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl bg-ocean-50 p-3 text-ocean-700 dark:bg-ocean-950/40 dark:text-ocean-200">
-                <Link2 className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Importar por XML</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Cole a URL do XML gerado pelo site, portal ou CRM da imobiliaria. Esta e a opcao mais indicada para carregar muitos anuncios.
-                </p>
-                <label className="mt-5 block text-sm font-semibold text-slate-800 dark:text-slate-100" htmlFor="xml_url">
-                  URL do XML
-                </label>
-                <input
-                  id="xml_url"
-                  name="xml_url"
-                  type="url"
-                  required
-                  placeholder="https://minhaimobiliaria.com.br/imoveis.xml"
-                  className="mt-2 h-12 w-full rounded-2xl border border-sand-200 bg-white px-4 text-sm text-slate-800 outline-none transition focus:border-ocean-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-            <div className="rounded-2xl bg-sand-50 p-4 text-xs leading-5 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-              <p className="font-semibold text-slate-800 dark:text-slate-100">Exemplo</p>
-              <p className="mt-1 break-all font-mono">https://imobiliaria.com.br/imoveis.xml</p>
-            </div>
-            <button type="submit" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ocean-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-ocean-800">
-              <Upload className="h-4 w-4" />
-              Importar XML
-            </button>
-          </form>
-
-          <form action={importListingsFromPortal} className="grid gap-5 rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:grid-cols-[1fr_280px_180px] lg:items-end lg:p-6">
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl bg-violet-50 p-3 text-violet-700 dark:bg-violet-950/40 dark:text-violet-200">
-                <Globe2 className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Importar de outro portal</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Cole o link da sua pagina em outro portal. A Potilar verificara se existem anuncios publicos que podem ser importados com seguranca.
-                </p>
-                <label className="mt-5 block text-sm font-semibold text-slate-800 dark:text-slate-100" htmlFor="portal_url">
-                  Link da pagina
-                </label>
-                <input
-                  id="portal_url"
-                  name="url"
-                  type="url"
-                  required
-                  placeholder="https://www.olx.com.br/perfil/seu-perfil"
-                  className="mt-2 h-12 w-full rounded-2xl border border-sand-200 bg-white px-4 text-sm text-slate-800 outline-none transition focus:border-ocean-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-            <p className="rounded-2xl bg-violet-50 p-4 text-xs leading-5 text-violet-900 dark:bg-violet-950/40 dark:text-violet-100">
-              Alguns portais bloqueiam leitura externa ou ocultam dados. Se isso acontecer, XML ou planilha continuam sendo as opcoes profissionais.
-            </p>
-            <button type="submit" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800">
-              <Upload className="h-4 w-4" />
-              Verificar e importar
-            </button>
-          </form>
-
-          <section className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950 lg:p-6">
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
-                <FileSpreadsheet className="h-6 w-6" />
-              </div>
+        {slug && searchParams?.importError && <p role="alert" className="text-sm text-red-700">N&atilde;o foi poss&iacute;vel importar. Confira a planilha e tente novamente.</p>}
+        {slug && searchParams?.imported !== undefined && <p role="status" className="text-sm text-emerald-700">{Number(searchParams.imported) || 0} im&oacute;veis adicionados aos rascunhos.</p>}
+        <section className="rounded-xl border border-sand-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
+          {method === 'planilha' ? (
+            <SpreadsheetImportForm action={slug ? importPendingBrokerCsv.bind(null, slug) : importListingsFromCsv} />
+          ) : (
+            <form action={isPortal ? importListingsFromPortal : importListingsFromXml} className="space-y-3">
               <div>
-                <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Importar por Excel ou CSV</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Copie as linhas do Excel, Google Sheets, LibreOffice ou CSV e cole direto no campo abaixo.
+                <label htmlFor="import-url" className="font-semibold text-slate-950 dark:text-white">{isPortal ? 'Link da página' : 'URL do XML'}</label>
+                <p id="import-url-help" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  {isPortal ? 'Cole o link público do seu catálogo em outro portal.' : 'Use o link gerado pelo seu site ou CRM.'}
                 </p>
               </div>
-            </div>
-
-            <SpreadsheetImportForm action={importListingsFromCsv} />
-          </section>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input id="import-url" name={isPortal ? 'url' : 'xml_url'} type="url" required aria-describedby="import-url-help"
+                  placeholder={isPortal ? 'https://www.portalimobiliario.com.br/seu-perfil' : 'https://seusite.com.br/imoveis.xml'}
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-sand-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                />
+                <button type="submit" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-ocean-700 px-4 text-sm font-semibold text-white hover:bg-ocean-800">
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  {isPortal ? 'Verificar e importar' : 'Importar XML'}
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
-        <section className="grid gap-4 md:grid-cols-4">
-          {steps.map(([title, text]) => (
-            <div key={title} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-              <p className="text-sm font-semibold text-slate-950 dark:text-white">{title}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{text}</p>
-            </div>
-          ))}
-        </section>
+        {!slug && <p className="text-center text-sm">
+          <Link href="/anunciar" className="font-medium text-ocean-700 underline dark:text-ocean-200">Cadastrar um im&oacute;vel manualmente</Link>
+        </p>}
       </div>
     </main>
   );

@@ -134,6 +134,7 @@ type AnunciarFormProps = {
   defaultName?: string;
   defaultPhone?: string;
   defaultEmail?: string;
+  hasPrivateLoginEmail?: boolean;
   defaultDocument?: string;
   accountType?: string;
   isAdmin?: boolean;
@@ -146,6 +147,7 @@ export default function AnunciarForm({
   defaultName = '',
   defaultPhone = '',
   defaultEmail = '',
+  hasPrivateLoginEmail = false,
   defaultDocument = '',
   accountType = 'particular',
   isAdmin = false,
@@ -441,8 +443,10 @@ export default function AnunciarForm({
     setStatus('');
 
     if (activeStep === 1) {
-      if (!ownerName || !ownerPhone || !ownerEmail) {
-        setStatus('Informe nome, WhatsApp e email para continuar.');
+      if (!ownerName || !ownerPhone || (!ownerEmail && (!hasPrivateLoginEmail || contactMethods.includes('email')))) {
+        setStatus(hasPrivateLoginEmail && !contactMethods.includes('email')
+          ? 'Informe nome e WhatsApp para continuar.'
+          : 'Informe nome, WhatsApp e email para continuar.');
         return;
       }
 
@@ -808,7 +812,7 @@ export default function AnunciarForm({
               </div>
             </div>
 
-            <input type="email" placeholder="Email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} className={inputClass} />
+            {(!hasPrivateLoginEmail || contactMethods.includes('email')) && <input type="email" placeholder="Email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} className={inputClass} />}
 
             {accountType === 'particular' && (
               <details className="rounded-2xl border border-sand-200 bg-sand-50 p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -1119,7 +1123,10 @@ export default function AnunciarForm({
         )}
 
         <div className="flex flex-col-reverse gap-3 border-t border-sand-200 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-          <button type="button" onClick={() => goToStep(activeStep - 1)} disabled={activeStep === 1} className="rounded-2xl border border-sand-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-sand-50 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={() => {
+            if (activeStep === 1) router.push('/mi-cuenta');
+            else goToStep(activeStep - 1);
+          }} className="rounded-2xl border border-sand-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-sand-50 disabled:cursor-not-allowed disabled:opacity-40">
             Voltar
           </button>
           {activeStep < 5 ? (

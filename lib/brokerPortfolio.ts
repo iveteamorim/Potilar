@@ -1,4 +1,6 @@
-export function parseBrokerPortfolio(raw: string) {
+import { BASE_URL } from '@/lib/config';
+
+export function parseBrokerPortfolio(raw: string, { allowInternalDraft = false } = {}) {
   if (raw.length > 800_000) throw new Error('Arquivo muito grande.');
   const batch = JSON.parse(raw);
   const slug = String(batch.slug ?? '');
@@ -15,8 +17,9 @@ export function parseBrokerPortfolio(raw: string) {
       throw new Error('URL da foto inválida.');
     }
   }
+  const internalCatalog = BASE_URL + '/admin/vitrines?vitrine=' + slug;
   const catalog = String(batch.catalog ?? '');
-  if (!/^https:\/\/wimobr\.com\/c\/[a-z0-9-]+$/.test(catalog)) throw new Error('Catálogo WimoBr inválido.');
+  if (!(allowInternalDraft && catalog === internalCatalog) && !/^https:\/\/wimobr\.com\/c\/[a-z0-9-]+$/.test(catalog)) throw new Error('Catálogo WimoBr inválido.');
   if (!Array.isArray(batch.drafts) || !batch.drafts.length || batch.drafts.length > 120) {
     throw new Error('O lote deve conter entre 1 e 120 fichas.');
   }
@@ -26,7 +29,9 @@ export function parseBrokerPortfolio(raw: string) {
   const rows = (batch.drafts as unknown[]).map((draft: any, index: number) => {
     const row = draft?.listing;
     const sourceUrl = String(draft?.sourceUrl ?? '');
-    if (!row || !/^https:\/\/wimobr\.com\/imovel\/[a-zA-Z0-9-]+$/.test(sourceUrl) || seen.has(sourceUrl)
+    const internalPrefix = internalCatalog + '&ficha=';
+    const internalSource = allowInternalDraft && sourceUrl.startsWith(internalPrefix) && /^[a-f0-9]{64}$/.test(sourceUrl.slice(internalPrefix.length));
+    if (!row || (!internalSource && !/^https:\/\/wimobr\.com\/imovel\/[a-zA-Z0-9-]+$/.test(sourceUrl)) || seen.has(sourceUrl)
       || !types.includes(row.propertyType) || !transactions.includes(row.transaction)
       || !Number.isInteger(row.price) || row.price <= 0 || row.price > 2147483647
       || !['title', 'city', 'description'].every(field => typeof row[field] === 'string' && row[field].trim())
@@ -34,11 +39,11 @@ export function parseBrokerPortfolio(raw: string) {
       throw new Error('Ficha inválida ou duplicada na linha ' + (index + 1) + '.');
     }
     seen.add(sourceUrl);
-    const notes = Array.isArray(batch.issues)
+    const notes: string[] = Array.isArray(batch.issues)
       ? batch.issues.filter((issue: any) => issue?.row === index + 1)
         .flatMap((issue: any) => Array.isArray(issue.warnings) ? issue.warnings.filter((warning: unknown) => typeof warning === 'string') : [])
       : [];
-    const photos = row.images.filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url));
+    const photos: string[] = row.images.filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url));
     const images = photos.slice(0, 12);
     if (images.length < row.images.length) {
       notes.push((row.images.length - images.length) + ' foto(s) ficarão fora por endereço inválido ou pelo limite de 12.');

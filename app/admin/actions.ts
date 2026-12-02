@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getPublicProfilePath } from '@/lib/publicProfile';
 import { createClient } from '@/lib/supabase/server';
 import { PLANS, getHighlightDurationDays } from '@/lib/plans';
 import {
@@ -85,7 +87,10 @@ export async function updateListingStatus(formData: FormData) {
         .single();
 
       if (updateError || !data) {
-        throw new Error(updateError?.message ?? rpcError.message);
+        const message = updateError?.message ?? rpcError.message;
+        throw new Error(/LAUNCH_(REVIEW_PUBLICATION|LISTING)_LIMIT/.test(message)
+          ? 'O corretor atingiu o limite de im\u00f3veis do seu plano ou da oferta de lan\u00e7amento. O an\u00fancio continua em revis\u00e3o.'
+          : message);
       }
     }
 
@@ -97,13 +102,17 @@ export async function updateListingStatus(formData: FormData) {
       const expiryOk = Boolean(currentExpiry && currentExpiry.getTime() > now.getTime());
 
       if (!expiryOk) {
-        await supabase
-          .from('listings')
+        const fallbackExpiry = supabase.from('listings')
           .update({
             listing_expires_at: addDays(now, getListingDurationDays(listingForExpiry.transaction)).toISOString(),
             updated_at: now.toISOString()
           })
           .eq('id', id);
+        if (listingForExpiry.listing_expires_at) {
+          await fallbackExpiry.eq('listing_expires_at', listingForExpiry.listing_expires_at);
+        } else {
+          await fallbackExpiry.is('listing_expires_at', null);
+        }
       }
     }
 
@@ -396,22 +405,25 @@ export async function updateCreciVerification(formData: FormData) {
       throw new Error('Verificacao CRECI invalida');
     }
 
-    const supabase = await ensureAdmin();
-    const { data, error } = await supabase
+    await ensureAdmin();
+    const supabase = createAdminClient();
+    const update = supabase
       .from('profiles')
       .update({
         creci_verified: action === 'verify',
         creci_verified_at: action === 'verify' ? new Date().toISOString() : null
       })
-      .eq('id', ownerId)
-      .select('id')
-      .single();
+      .eq('id', ownerId);
 
-    if (error || !data) {
-      throw new Error(error?.message ?? 'Não foi possível atualizar o CRECI');
-    }
+    if (action === 'verify') update.not('creci', 'is', null).neq('creci', '');
+    const { data, error } = await update.select('id,public_slug').maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error('Perfil ou CRECI informado não encontrado.');
 
     revalidatePath('/admin');
+    revalidatePath('/mi-cuenta');
+    if (data.public_slug) revalidatePath(getPublicProfilePath(data.public_slug));
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -483,5 +495,28 @@ export async function updateListingPropertyType(formData: FormData) {
     redirect(`/admin?error=${encodeURIComponent(message)}`);
   }
 
+  redirect('/admin?success=1');
+}
+
+export async function extendBrokerLaunchTrial(formData: FormData) {
+  try {
+    await ensureAdmin();
+    const brokerId = String(formData.get('broker_id') ?? '');
+    const expiry = String(formData.get('expiry') ?? '');
+    if (!brokerId || !expiry) throw new Error('Dados da oferta incompletos.');
+
+    const { error } = await createAdminClient().rpc('extend_launch_broker_trial', {
+      p_broker: brokerId,
+      p_expected_expiry: expiry
+    });
+    if (error) throw new Error(error.message);
+    revalidatePath('/admin');
+    revalidatePath('/mi-cuenta');
+    revalidatePath('/imoveis');
+    revalidatePath('/anunciante/[slug]', 'page');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Prorrogação não concluída.';
+    redirect('/admin?error=' + encodeURIComponent(message));
+  }
   redirect('/admin?success=1');
 }

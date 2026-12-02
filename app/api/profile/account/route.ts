@@ -1,3 +1,5 @@
+import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -21,7 +23,10 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json()) as ProfileAccountBody;
   const fullName = String(body.full_name ?? '').trim();
-  const nextEmail = String(body.email ?? '').trim().toLowerCase();
+  const keepLoginEmail = isAdminCreatedBroker(user) || (body.email === undefined && isPortfolioManagerEmail(user.email));
+  const nextEmail = keepLoginEmail
+    ? user.email!.toLowerCase()
+    : String(body.email ?? '').trim().toLowerCase();
   const phone = normalizeContactPhone(String(body.phone ?? ''));
 
   if (!fullName) {
@@ -36,15 +41,17 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Informe o telefone com DDI, por exemplo +55 84 96972-4141 ou +55 84 3443-5655.' }, { status: 400 });
   }
 
-  const { error: profileError } = await supabase
+  const { data: saved, error: profileError } = await supabase
     .from('profiles')
     .update({
       full_name: fullName,
       phone: phone || null
     })
-    .eq('id', user.id);
+    .eq('id', user.id)
+    .select('id')
+    .maybeSingle();
 
-  if (profileError) {
+  if (profileError || !saved) {
     return NextResponse.json({ error: 'Não foi possível salvar os dados.' }, { status: 500 });
   }
 

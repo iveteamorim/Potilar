@@ -4,7 +4,7 @@ import PwaInstallBanner from '@/components/PwaInstallBanner';
 import FeaturedCarousel from '@/components/FeaturedCarousel';
 import PropertyMap from '@/components/PropertyMapLoader';
 import MobilePropertyMapToggle from '@/components/MobilePropertyMapToggle';
-import { Filter, Heart, Home, KeyRound, LayoutGrid, MapPin, Palmtree, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Filter, Heart, Home, KeyRound, LayoutGrid, MapPin, Palmtree, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { fetchApprovedListingRows } from '@/lib/fetchApprovedListings';
@@ -215,9 +215,12 @@ export default async function HomePage() {
                 ) : null}
               </span>
             </h2>
-            <Link href="/imoveis" className="text-sm font-semibold text-ocean-700">
-              <span className="text-[#091A49] desktop:hidden">Ver todos →</span>
-              <span className="hidden desktop:inline">Ver todos</span>
+            <Link
+              href="/imoveis"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-blue-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-5"
+            >
+              Ver todos
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
           {featured.length > 0 ? (

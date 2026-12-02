@@ -71,7 +71,9 @@ export default async function AiCreditsPage({
           </div>
         </div>
 
-        <AccountTabs active="pagamentos" />
+        <div className="broker-legacy-credit-tabs">
+          <AccountTabs active="pagamentos" />
+        </div>
 
         {searchParams?.pagamento === 'sucesso' && (
           <AccountNotice>

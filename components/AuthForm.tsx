@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
+import { ADMIN_BROKER_LOGIN_DOMAIN } from '@/lib/adminCreatedBroker';
 import { BASE_URL } from '@/lib/config';
 import { cleanPhoneDigits, formatContactPhoneInput, isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 import type { ProfessionalPlanId } from '@/lib/plans';
@@ -95,6 +96,8 @@ function getAccountTypeFromRequest(plan: ProfessionalPlanId | null, requestedAcc
 }
 
 export default function AuthForm() {
+  const emailInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get('next') || '/mi-cuenta';
@@ -399,7 +402,35 @@ export default function AuthForm() {
       return;
     }
 
-    const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
+    const loginEmail = (emailInput.current?.value ?? email).trim().toLowerCase();
+    const enteredPassword = passwordInput.current?.value ?? password;
+    if (loginEmail.endsWith('@' + ADMIN_BROKER_LOGIN_DOMAIN)) {
+      try {
+        const response = await fetch('/api/auth/broker-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: loginEmail, password: enteredPassword.trim() })
+        });
+        if (response.ok) {
+          window.location.assign('/mi-cuenta');
+          return;
+        }
+        setMessage(response.status === 429
+          ? 'Muitas tentativas. Aguarde um momento antes de tentar novamente.'
+          : response.status === 400 || response.status === 401
+            ? 'Email ou senha incorretos.'
+            : 'Não foi possível entrar. Tente novamente.');
+      } catch {
+        setMessage('Não foi possível conectar. Tente novamente.');
+      }
+      setLoading(false);
+      return;
+    }
+
+    const { data: signInData, error } = await supabase.auth.signInWithPassword({
+      email: loginEmail,
+      password: enteredPassword
+    });
     if (error) {
       setMessage(getFriendlyAuthMessage(error.message));
       setLoading(false);
@@ -604,10 +635,12 @@ export default function AuthForm() {
         </div>
       )}
       {!isRecovery && (
-        <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className="w-full rounded-xl border border-sand-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
+        <input ref={emailInput} type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className="w-full rounded-xl border border-sand-200 bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
       )}
       <div className="relative">
         <input
+          ref={passwordInput}
+          autoComplete={isRecovery || mode === 'signup' ? 'new-password' : 'current-password'}
           type={showPassword ? 'text' : 'password'}
           value={password}
           onChange={(event) => setPassword(event.target.value)}

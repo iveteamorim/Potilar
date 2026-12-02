@@ -1,5 +1,6 @@
 'use server';
 
+import { isPreparedAgency, isPreparedBroker } from '@/lib/adminCreatedBroker';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -20,12 +21,12 @@ export async function saveProfessionalCredentials(formData: FormData) {
   if (pendingBroker) {
     const { data: portfolio } = await admin.from('broker_portfolios').select('slug')
       .eq('owner_id', user.id).maybeSingle();
-    if (!portfolio) redirect(credentialsPath);
+    if (!portfolio && !isPreparedBroker(user)) redirect(credentialsPath);
   } else if (!['corretor', 'imobiliaria'].includes(profile.account_type)) {
     redirect(credentialsPath);
   }
 
-  const isAgency = profile.account_type === 'imobiliaria';
+  const isAgency = profile.account_type === 'imobiliaria' || isPreparedAgency(user);
   const document = String(formData.get('document') ?? '').trim().replace(/[.\s/-]/g, '');
   const creci = String(formData.get('creci') ?? '').trim();
   const invalid = credentialsPath + '?documentos=invalidos#documentos';
@@ -39,14 +40,13 @@ export async function saveProfessionalCredentials(formData: FormData) {
     .update({
       advertiser_document: document,
       creci,
-      ...(pendingBroker ? { account_type: 'corretor' } : {}),
+      ...(isAgency ? { account_type: 'imobiliaria' } : pendingBroker ? { account_type: 'corretor' } : {}),
       ...(pendingBroker || creci !== profile.creci || document !== (profile.advertiser_document ?? '').replace(/[^\d]/g, '') ? { creci_verified: false, creci_verified_at: null } : {})
     })
     .eq('id', user.id).eq('role', 'owner').eq('account_type', profile.account_type)
     .select('id').maybeSingle();
   if (error || !saved) redirect(invalid);
 
-  revalidatePath('/mi-cuenta');
-  revalidatePath(credentialsPath);
+  revalidatePath('/mi-cuenta', 'layout');
   redirect(credentialsPath + '?documentos=salvos#documentos');
 }

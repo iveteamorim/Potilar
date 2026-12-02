@@ -1,19 +1,14 @@
+import { slugify } from '@/lib/slugify';
+import { getProfileListings, getPublicProfileBanner } from '@/lib/publicProfileListings.server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BadgeCheck, MapPin, MessageCircle, Search, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, ChevronDown, MapPin, SlidersHorizontal, MessageCircle, Search, ShieldCheck } from 'lucide-react';
 import PropertyCard from '@/components/PropertyCard';
 import AdvertiserMapToggle from '@/components/AdvertiserMapToggle';
 import RevealPhoneButton from '@/components/RevealPhoneButton';
 import { fetchPublicAdvertiserProfile, type PublicAdvertiserProfileRow } from '@/lib/fetchPublicAdvertiserProfile';
-import { getDemoProfessionalListings } from '@/data/demoProfessionalProfiles';
-import { createClient } from '@/lib/supabase/server';
-import { enrichPublicListings } from '@/lib/advertiserProfiles';
 import { getPreparedBrokerPortfolio, getPreparedBrokerProfile } from '@/lib/preparedBrokerProfile.server';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { fetchOwnerPublicListings } from '@/lib/fetchApprovedListings';
-import { listingRowToProperty, type ListingRow } from '@/lib/listings';
-import { orderListingsForDisplay } from '@/lib/propertyOrdering';
 import { getAccountTypeLabel } from '@/lib/publicProfile';
 
 type Props = {
@@ -30,10 +25,22 @@ type Props = {
 type Profile = PublicAdvertiserProfileRow;
 type ProfileListings = Awaited<ReturnType<typeof getProfileListings>>;
 
+async function resolvePublicProfile(slug: string) {
+  const prepared = await getPreparedBrokerPortfolio(slug);
+  if (prepared?.owner_id) {
+    return { portfolio: prepared, profile: await getPreparedBrokerProfile(prepared) };
+  }
+
+  const profile = await fetchPublicAdvertiserProfile(slug);
+  if (profile?.id && profile.public_slug?.toLowerCase() === slug.toLowerCase()) {
+    return { portfolio: null, profile };
+  }
+  return { portfolio: prepared, profile: prepared ? await getPreparedBrokerProfile(prepared) : profile };
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const portfolio = await getPreparedBrokerPortfolio(slug);
-  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
+  const { portfolio, profile } = await resolvePublicProfile(slug);
   if (!profile) {
     return { title: 'Anunciante não encontrado | Potilar' };
   }
@@ -46,68 +53,43 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function getProfileListings(ownerId: string) {
-  const demoListings = getDemoProfessionalListings(ownerId);
-  if (demoListings.length > 0) {
-    return orderListingsForDisplay(demoListings);
-  }
-
-  const supabase = createClient();
-  let rows = await fetchOwnerPublicListings(supabase, ownerId);
-
-  if (rows.length === 0) {
-    try {
-      const admin = createAdminClient();
-      rows = await fetchOwnerPublicListings(admin, ownerId);
-    } catch {
-      // Service role not configured in this environment.
-    }
-  }
-
-  const properties = orderListingsForDisplay(
-    (rows as unknown as ListingRow[]).map((row) => listingRowToProperty({ ...row, owner_id: ownerId }))
-  );
-
-  try {
-    return await enrichPublicListings(supabase, properties);
-  } catch {
-    return properties;
-  }
-}
-
 function normalizeSearchValue(value?: string) {
   return decodeURIComponent(value ?? '').trim().toLowerCase();
 }
 
+function getSearchRelevance(property: ProfileListings[number], query: string) {
+  const places = [property.neighborhood, property.community, property.location]
+    .map((place) => slugify(place ?? ''));
+
+  if (places.includes(query)) return 4;
+  if (places.some((place) => place.includes(query))) return 3;
+  if (slugify(property.title).includes(query)) return 2;
+  if ([property.propertyType, property.description].some((text) => slugify(text ?? '').includes(query))) return 1;
+  return 0;
+}
+
 function filterListings(listings: ProfileListings, searchParams?: Props['searchParams']) {
-  const query = normalizeSearchValue(searchParams?.q);
+  const query = slugify(searchParams?.q ?? '');
   const tipo = normalizeSearchValue(searchParams?.tipo);
   const imovel = normalizeSearchValue(searchParams?.imovel);
   const minPrice = Number(searchParams?.preco_min || 0);
   const maxPrice = Number(searchParams?.preco_max || 0);
 
-  return listings.filter((property) => {
-    const matchesQuery =
-      !query ||
-      [
-        property.title,
-        property.location,
-        property.neighborhood,
-        property.community,
-        property.propertyType,
-        property.description
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(query);
-
+  const filtered = listings.filter((property) => {
     const matchesType = !tipo || tipo === 'todos' || property.transaction.toLowerCase() === tipo;
     const matchesProperty = !imovel || imovel === 'todos' || property.propertyType.toLowerCase() === imovel;
     const matchesMinPrice = !Number.isFinite(minPrice) || minPrice <= 0 || property.price >= minPrice;
     const matchesMaxPrice = !Number.isFinite(maxPrice) || maxPrice <= 0 || property.price <= maxPrice;
-    return matchesQuery && matchesType && matchesProperty && matchesMinPrice && matchesMaxPrice;
+    return matchesType && matchesProperty && matchesMinPrice && matchesMaxPrice;
   });
+
+  if (!query) return filtered;
+
+  return filtered
+    .map((property) => ({ property, relevance: getSearchRelevance(property, query) }))
+    .filter(({ relevance }) => relevance > 0)
+    .sort((left, right) => right.relevance - left.relevance)
+    .map(({ property }) => property);
 }
 
 function getProfileDisplayName(profile: Profile) {
@@ -118,24 +100,12 @@ function countByTransaction(listings: ProfileListings, transaction: string) {
   return listings.filter((property) => property.transaction.toLowerCase() === transaction).length;
 }
 
-function getHeroImage(listings: ProfileListings) {
-  return listings.find((property) => property.images[0])?.images[0] ?? '/og-home.svg';
-}
-
 function getProfileImage(profile: Profile) {
   if ('profile_image_url' in profile && typeof profile.profile_image_url === 'string' && profile.profile_image_url) {
     return profile.profile_image_url;
   }
 
   return null;
-}
-
-function getBannerImage(profile: Profile, listings: ProfileListings) {
-  if ('banner_image_url' in profile && typeof profile.banner_image_url === 'string' && profile.banner_image_url) {
-    return profile.banner_image_url;
-  }
-
-  return getHeroImage(listings);
 }
 
 const LANGUAGE_CHIPS = [
@@ -171,26 +141,24 @@ function toLanguageChip(value: string) {
   return known ?? { code: '', label: value };
 }
 
-function buildTabHref(slug: string, tipo: string) {
-  return `/anunciante/${slug}?tipo=${tipo}#imoveis`;
+function buildTabHref(slug: string, tipo: string, filters?: Props['searchParams']) {
+  const params = new URLSearchParams({ tipo });
+  for (const key of ['q', 'imovel', 'preco_min', 'preco_max'] as const) {
+    const value = filters?.[key];
+    if (value) params.set(key, value);
+  }
+  return `/anunciante/${slug}?${params}#imoveis`;
 }
 
 export default async function AnunciantePage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const portfolio = await getPreparedBrokerPortfolio(slug);
-  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
+  const { portfolio, profile } = await resolvePublicProfile(slug);
   if (!profile?.public_slug) notFound();
   const publicSlug = profile.public_slug;
 
-  let listings = profile.id ? await getProfileListings(profile.id) : [];
-  if (portfolio && listings.length) {
-    const { data: members } = await createAdminClient().from('broker_portfolio_listings')
-      .select('listing_id,listings!inner(status)').eq('portfolio_slug', publicSlug).eq('listings.status', 'approved');
-    const ids = new Set((members ?? []).map(member => member.listing_id));
-    listings = listings.filter(property => ids.has(property.id));
-  }
+  const listings = profile.id ? await getProfileListings(profile.id, portfolio?.slug) : [];
   const visibleListings = filterListings(listings, searchParams);
-  const mapListings = visibleListings.length > 0 ? visibleListings : listings;
+  const mapListings = visibleListings;
   const displayName = getProfileDisplayName(profile);
   const verifiedListings = visibleListings.map((property) => ({
     ...property,
@@ -216,7 +184,7 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
   const whatsappHref = phone
     ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Ola, vi seu perfil na Potilar e quero falar sobre imoveis.`)}`
     : null;
-  const heroImage = getBannerImage(profile, listings);
+  const heroImage = getPublicProfileBanner(profile.banner_image_url, listings);
   const profileImage = getProfileImage(profile);
   const selectedType = normalizeSearchValue(searchParams?.tipo) || 'todos';
   const languages = getLanguages(profile);
@@ -240,6 +208,88 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
     ['aluguel', `Aluguel (${countByTransaction(listings, 'aluguel')})`],
     ['temporada', `Temporada (${countByTransaction(listings, 'temporada')})`]
   ] as const;
+
+  const renderFilters = (className: string) => (
+            <form action={`/anunciante/${publicSlug}`} className={className}>
+              <label className="block">
+                <span className="text-sm font-semibold text-slate-950 dark:text-white">Buscar</span>
+                <span className="relative mt-2 block">
+                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <input
+                    type="search"
+                    name="q"
+                    defaultValue={searchParams?.q ?? ''}
+                    placeholder="Cidade, bairro ou palavra-chave"
+                    className="h-12 w-full border border-sand-200 bg-white pl-11 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </span>
+              </label>
+
+              <label className="block">
+                <span className="text-sm font-semibold text-slate-950 dark:text-white">Finalidade</span>
+                <select
+                  name="tipo"
+                  defaultValue={searchParams?.tipo ?? 'todos'}
+                  className="mt-2 h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="compra">Compra</option>
+                  <option value="aluguel">Aluguel</option>
+                  <option value="temporada">Temporada</option>
+                </select>
+              </label>
+
+              <div>
+                <span className="text-sm font-semibold text-slate-950 dark:text-white">Preço</span>
+                <div className="mt-2 grid gap-3 desktop:grid-cols-2">
+                  <input
+                    type="number"
+                    name="preco_min"
+                    min="0"
+                    inputMode="numeric"
+                    defaultValue={searchParams?.preco_min ?? ''}
+                    placeholder="Mín"
+                    className="h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                  <input
+                    type="number"
+                    name="preco_max"
+                    min="0"
+                    inputMode="numeric"
+                    defaultValue={searchParams?.preco_max ?? ''}
+                    placeholder="Máx"
+                    className="h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              <label className="block">
+                <span className="text-sm font-semibold text-slate-950 dark:text-white">Tipo de imóvel</span>
+                <select
+                  name="imovel"
+                  defaultValue={searchParams?.imovel ?? 'todos'}
+                  className="mt-2 h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="casa">Casa</option>
+                  <option value="apartamento">Apartamento</option>
+                  <option value="terreno">Terreno</option>
+                  <option value="kitnet/conjugado">Kitnet/Conjugado</option>
+                  <option value="ponto comercial">Ponto comercial</option>
+                </select>
+              </label>
+
+              <button type="submit" className="h-12 w-full bg-ocean-700 px-5 text-sm font-semibold text-white transition hover:bg-ocean-800">
+                Aplicar filtros
+              </button>
+              {(searchParams?.q || searchParams?.imovel && searchParams.imovel !== 'todos'
+                || searchParams?.preco_min || searchParams?.preco_max || searchParams?.tipo && searchParams.tipo !== 'todos') && (
+                <Link href={`/anunciante/${publicSlug}#imoveis`} className="block text-center text-sm font-semibold text-ocean-700 underline">
+                  Limpar filtros
+                </Link>
+              )}
+            </form>
+  );
 
   return (
     <main className="bg-sand-50 pb-14 dark:bg-slate-950">
@@ -349,20 +399,32 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
           <span className="text-slate-600 dark:text-slate-300">{displayName}</span>
         </div>
 
+        <div className="mb-6 grid grid-cols-2 items-start gap-3 desktop:hidden">
+          <details className="group rounded-xl border border-sand-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-4 font-semibold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-700 dark:text-white [&::-webkit-details-marker]:hidden">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Filtros
+              <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            {renderFilters("space-y-5 border-t border-sand-200 p-3 dark:border-slate-800")}
+          </details>
+          <AdvertiserMapToggle items={mapListingsWithBrand} />
+        </div>
+
         <h2 className="sr-only">
           {displayName}: {visibleListings.length} imóvel{visibleListings.length === 1 ? '' : 's'} encontrado
           {visibleListings.length === 1 ? '' : 's'}
         </h2>
 
         <div className="border-b border-sand-200 dark:border-slate-800">
-          <nav className="flex flex-wrap gap-6">
+          <nav className="grid grid-cols-3 gap-1 desktop:flex desktop:flex-wrap desktop:gap-6">
             {tabs.map(([value, label]) => {
               const active = selectedType === value || (!selectedType && value === 'todos');
               return (
                 <Link
                   key={value}
-                  href={buildTabHref(publicSlug, value)}
-                  className={`border-b-3 px-1 pb-3 text-base font-semibold transition ${
+                  href={buildTabHref(publicSlug, value, searchParams)}
+                  className={`border-b-3 px-1 pb-3 text-center text-xs font-semibold transition desktop:text-left desktop:text-base ${value === 'todos' ? 'hidden desktop:block' : ''} ${
                     active ? 'border-ocean-700 text-ocean-800' : 'border-transparent text-slate-500 hover:text-ocean-700'
                   }`}
                 >
@@ -373,118 +435,44 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
           </nav>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[300px_1fr]">
-          <aside className="h-fit border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            {mapListingsWithBrand.length > 0 ? (
-              <AdvertiserMapToggle items={mapListingsWithBrand} />
-            ) : (
+        <div className="mt-6 desktop:mt-8 desktop:grid desktop:grid-cols-[300px_minmax(0,1fr)] desktop:gap-x-8 desktop:gap-y-5">
+          <aside className="hidden h-fit border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 desktop:col-start-1 desktop:row-start-2 desktop:block">
+            {mapListingsWithBrand.length ? <AdvertiserMapToggle items={mapListingsWithBrand} desktop /> : (
               <div className="inline-flex h-14 w-full cursor-not-allowed items-center justify-center gap-2 border border-sand-200 bg-sand-50 px-4 text-sm font-semibold text-slate-400 dark:border-slate-800 dark:bg-slate-900">
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Ver no mapa
               </div>
             )}
-
-            <form action={`/anunciante/${publicSlug}`} className="mt-6 space-y-5">
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-950 dark:text-white">Buscar</span>
-                <span className="relative mt-2 block">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                  <input
-                    type="search"
-                    name="q"
-                    defaultValue={searchParams?.q ?? ''}
-                    placeholder="Cidade, bairro ou palavra-chave"
-                    className="h-12 w-full border border-sand-200 bg-white pl-11 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </span>
-              </label>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-950 dark:text-white">Finalidade</span>
-                <select
-                  name="tipo"
-                  defaultValue={searchParams?.tipo ?? 'todos'}
-                  className="mt-2 h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  <option value="todos">Todos</option>
-                  <option value="compra">Compra</option>
-                  <option value="aluguel">Aluguel</option>
-                  <option value="temporada">Temporada</option>
-                </select>
-              </label>
-
-              <div>
-                <span className="text-sm font-semibold text-slate-950 dark:text-white">Preço</span>
-                <div className="mt-2 grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
-                    name="preco_min"
-                    min="0"
-                    inputMode="numeric"
-                    defaultValue={searchParams?.preco_min ?? ''}
-                    placeholder="Mín"
-                    className="h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                  <input
-                    type="number"
-                    name="preco_max"
-                    min="0"
-                    inputMode="numeric"
-                    defaultValue={searchParams?.preco_max ?? ''}
-                    placeholder="Máx"
-                    className="h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <label className="block">
-                <span className="text-sm font-semibold text-slate-950 dark:text-white">Tipo de imóvel</span>
-                <select
-                  name="imovel"
-                  defaultValue={searchParams?.imovel ?? 'todos'}
-                  className="mt-2 h-12 w-full border border-sand-200 bg-white px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                >
-                  <option value="todos">Todos</option>
-                  <option value="casa">Casa</option>
-                  <option value="apartamento">Apartamento</option>
-                  <option value="terreno">Terreno</option>
-                  <option value="kitnet/conjugado">Kitnet/Conjugado</option>
-                  <option value="ponto comercial">Ponto comercial</option>
-                </select>
-              </label>
-
-              <button type="submit" className="h-12 w-full bg-ocean-700 px-5 text-sm font-semibold text-white transition hover:bg-ocean-800">
-                Aplicar filtros
-              </button>
-            </form>
+            {renderFilters("mt-6 space-y-5")}
           </aside>
-
-          <div>
-            <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="desktop:contents">
+            <div className="hidden justify-between gap-3 desktop:col-start-2 desktop:row-start-1 desktop:flex desktop:items-center">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 Ordenar: <span className="text-ocean-800">Relevância</span>
               </p>
-              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
+              <span className="hidden desktop:inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Contato direto
               </span>
             </div>
 
-            {listings.length === 0 ? (
-              <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                Nenhum imóvel ativo no momento.
-              </div>
-            ) : visibleListings.length === 0 ? (
-              <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                Nenhum imóvel encontrado com esses filtros.
-              </div>
-            ) : (
-              <div className="grid gap-5">
-                {verifiedListings.map((property) => (
-                  <PropertyCard key={property.id} property={property} variant="horizontal" />
-                ))}
-              </div>
-            )}
+            <div className="min-w-0 desktop:col-start-2 desktop:row-start-2">
+              {listings.length === 0 ? (
+                <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Nenhum imóvel ativo no momento.
+                </div>
+              ) : visibleListings.length === 0 ? (
+                <div className="border border-sand-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Nenhum imóvel encontrado com esses filtros.
+                </div>
+              ) : (
+                <div className="grid gap-5">
+                  {verifiedListings.map((property) => (
+                    <PropertyCard key={property.id} property={property} variant="public-profile" />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

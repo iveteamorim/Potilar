@@ -29,7 +29,7 @@ test('free limits by account type', () => {
 
 test('covered limits use plan when present without stacking free quota', () => {
   assert.equal(getCoveredActiveLimit('corretor', null), 5);
-  assert.equal(getCoveredActiveLimit('corretor', 'corretor'), 15);
+  assert.equal(getCoveredActiveLimit('corretor', 'corretor'), 20);
   assert.equal(getCoveredActiveLimit('imobiliaria', null), 10);
   assert.equal(getCoveredActiveLimit('imobiliaria', 'imobiliaria'), 40);
   assert.equal(getCoveredActiveLimit('imobiliaria', 'plus'), 80);
@@ -67,24 +67,24 @@ test('corretor can create account capacity without paying a plan', () => {
   }
 });
 
-test('corretor with plan covers 15 and then charges avulsos without changing account type', () => {
+test('corretor with plan covers 20 and then charges avulsos without changing account type', () => {
   const covered = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 6 });
-  const fifteenth = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 14 });
-  const sixteenth = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 15 });
-  const seventeenth = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 16 });
+  const twentieth = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 19 });
+  const twentyFirst = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 20 });
+  const twentySecond = resolveListingCapacity({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 21 });
   assert.equal(covered.action, 'allow_plan');
-  assert.equal(fifteenth.action, 'allow_plan');
-  assert.equal(sixteenth.action, 'require_avulso');
-  assert.equal(seventeenth.action, 'require_avulso');
-  if (sixteenth.action === 'require_avulso') {
-    assert.equal(sixteenth.amount, 29.9);
-    assert.equal(sixteenth.durationDays, 30);
+  assert.equal(twentieth.action, 'allow_plan');
+  assert.equal(twentyFirst.action, 'require_avulso');
+  assert.equal(twentySecond.action, 'require_avulso');
+  if (twentyFirst.action === 'require_avulso') {
+    assert.equal(twentyFirst.amount, 29.9);
+    assert.equal(twentyFirst.durationDays, 30);
   }
 
   const snapshot = buildCapacitySnapshot({
     accountType: 'corretor',
     professionalPlan: 'corretor',
-    activeCount: 17
+    activeCount: 22
   });
   assert.equal(snapshot.accountType, 'corretor');
   assert.equal(snapshot.extraActiveCount, 2);
@@ -129,10 +129,10 @@ test('imobiliaria plan and pro allow avulsos above the plan quota', () => {
 test('import never opens paid slots', () => {
   assert.equal(getImportableSlotCount({ accountType: 'corretor', activeCount: 1 }), 4);
   assert.equal(getImportableSlotCount({ accountType: 'corretor', activeCount: 5 }), 0);
-  assert.equal(getImportableSlotCount({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 5 }), 10);
+  assert.equal(getImportableSlotCount({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 5 }), 15);
   assert.equal(getImportableSlotCount({ accountType: 'imobiliaria', activeCount: 10 }), 0);
   assert.equal(getImportableSlotCount({ accountType: 'imobiliaria', professionalPlan: 'imobiliaria', activeCount: 10 }), 30);
-  assert.equal(getImportableSlotCount({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 15 }), 0);
+  assert.equal(getImportableSlotCount({ accountType: 'corretor', professionalPlan: 'corretor', activeCount: 20 }), 0);
 });
 
 test('plan recommendation is derived from avulso total versus plan price', () => {
@@ -230,27 +230,27 @@ test('dashboard labels follow the commercial matrix', () => {
     getDashboardUsageLabel({
       hasPlan: true,
       activeCount: 7,
-      paidLimit: 15,
+      paidLimit: 20,
       freeUsed: 5,
       freeLimit: 5,
       avulsoActiveCount: 0,
       extraActiveCount: 0,
-      coveredLimit: 15
+      coveredLimit: 20
     }),
-    '7 de 15 imóveis utilizados'
+    '7 de 20 imóveis utilizados'
   );
   assert.equal(
     getDashboardUsageLabel({
       hasPlan: true,
-      activeCount: 17,
-      paidLimit: 15,
+      activeCount: 22,
+      paidLimit: 20,
       freeUsed: 5,
       freeLimit: 5,
       avulsoActiveCount: 2,
       extraActiveCount: 2,
-      coveredLimit: 15
+      coveredLimit: 20
     }),
-    '15 do plano + 2 anúncios avulsos ativos'
+    '20 do plano + 2 anúncios avulsos ativos'
   );
 });
 
@@ -271,13 +271,13 @@ test('plans stay bound to account type and never follow listing volume', () => {
   assert.equal(isPlanAllowedForAccount('imobiliaria', 'corretor'), false);
   assert.equal(isPlanAllowedForAccount('particular', 'corretor'), false);
 
-  const corretorAtFifteen = buildCapacitySnapshot({
+  const corretorAtTwenty = buildCapacitySnapshot({
     accountType: 'corretor',
     professionalPlan: 'corretor',
-    activeCount: 15
+    activeCount: 20
   });
-  assert.equal(corretorAtFifteen.accountType, 'corretor');
-  assert.equal(corretorAtFifteen.decision.action, 'require_avulso');
+  assert.equal(corretorAtTwenty.accountType, 'corretor');
+  assert.equal(corretorAtTwenty.decision.action, 'require_avulso');
 });
 
 test('owner cannot forge payment_status confirmed on insert or update', () => {

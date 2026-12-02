@@ -8,7 +8,7 @@ const PAGE_SIZE = 12;
 
 type Props = {
   items: Property[];
-  variant?: 'grid' | 'horizontal';
+  variant?: 'grid' | 'horizontal' | 'public-profile';
 };
 
 export default function PaginatedPropertyList({ items, variant = 'grid' }: Props) {

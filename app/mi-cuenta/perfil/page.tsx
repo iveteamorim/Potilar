@@ -1,4 +1,8 @@
+import { isAdminCreatedBroker, isPreparedAgency, isPreparedBroker } from '@/lib/adminCreatedBroker';
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import Link from 'next/link';
+import { AlertTriangle } from 'lucide-react';
+import { cancelProfessionalSubscription, requestAccountDeletion } from '../actions';
 import { redirect } from 'next/navigation';
 import AccountTabs from '@/components/AccountTabs';
 import ProfileEditorForm from '@/components/ProfileEditorForm';
@@ -46,7 +50,8 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   }
 
   const publicSlug = profile?.public_slug || buildProfessionalProfileSlug(profile ?? {}, user.id);
-  const isProfessional = isProfessionalAccountType(profile?.account_type);
+  const preparedBroker = profile?.account_type === 'particular' && isPreparedBroker(user);
+  const isProfessional = preparedBroker || isProfessionalAccountType(profile?.account_type);
   let portfolio: { slug: string; creci: string | null } | null = null;
   let document = '';
   try {
@@ -65,7 +70,14 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
     // The document is only retrieved for the authenticated profile.
   }
   const creci = profile?.creci || portfolio?.creci || '';
-  const documentLabel = profile?.account_type === 'imobiliaria' ? 'CNPJ' : 'CPF';
+  const pendingAgency = profile?.account_type !== 'imobiliaria' && isPreparedAgency(user);
+  const isAgency = profile?.account_type === 'imobiliaria' || pendingAgency;
+  const pendingCnpj = user.user_metadata?.potilar_pending_cnpj;
+  if (pendingAgency && !document && typeof pendingCnpj === 'string' && /^\d{14}$/.test(pendingCnpj)) {
+    document = pendingCnpj;
+  }
+  const documentLabel = isAgency ? 'CNPJ' : 'CPF';
+  const creciLabel = isAgency ? 'CRECI PJ' : 'CRECI';
 
   const professionalFields = (isProfessional || portfolio) && (
     <form id="documentos" action={saveProfessionalCredentials} className="space-y-3 border-t border-sand-200 pt-4 dark:border-slate-700">
@@ -78,7 +90,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
           required maxLength={18} className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
       </label>
       <label className="block text-sm font-semibold">
-        CRECI
+        {creciLabel}
         {!creci && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
         <input name="creci" defaultValue={creci} required minLength={3} maxLength={40}
           className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
@@ -87,7 +99,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         </span>}
       </label>
     </div>
-    {searchParams?.documentos === 'invalidos' && <p role="alert" className="text-sm text-red-700">Confira o {documentLabel} e o CRECI.</p>}
+    {searchParams?.documentos === 'invalidos' && <p role="alert" className="text-sm text-red-700">Confira o {documentLabel} e o {creciLabel}.</p>}
     {searchParams?.documentos === 'salvos' && <p role="status" className="text-sm text-green-700">Dados profissionais salvos.</p>}
     <button className="rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-800 dark:border-ocean-900 dark:text-ocean-200">Salvar dados profissionais</button>
   </form>
@@ -104,24 +116,69 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
           {profile?.public_slug && (
             <p className="mt-3 text-sm font-semibold text-ocean-700">
               Sua página:{' '}
-              <Link href={getPublicProfilePath(profile.public_slug)} className="underline">
+              <Link href={getPublicProfilePath(profile.public_slug)} className="break-all underline">
                 {getPublicProfilePath(profile.public_slug)}
               </Link>
             </p>
           )}
         </div>
-        <AccountTabs active="perfil" />
+        {isProfessional || portfolio ? (
+          <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
+        ) : <div className="broker-legacy-credit-tabs"><AccountTabs active="perfil" /></div>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
-          email={user.email ?? ''}
+          email={isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email) ? undefined : user.email ?? ''}
           phone={profile?.phone ?? ''}
-          companyName={profile?.company_name ?? ''}
-          bio={profile?.bio ?? ''}
           publicSlug={publicSlug}
-          accountType={profile?.account_type ?? 'particular'}
+          accountType={isAgency ? 'imobiliaria' : preparedBroker ? 'corretor' : profile?.account_type ?? 'particular'}
           userId={user.id}
           professionalFields={professionalFields}
         />
+        {(isProfessional || portfolio) && <section id="zona-risco" className="border border-red-200 bg-white p-5 shadow-sm dark:border-red-900 dark:bg-slate-900">
+          <div className="flex items-start gap-3">
+            <span className="rounded-2xl bg-red-50 p-3 text-red-700 dark:bg-red-950/40 dark:text-red-200">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Zona de risco</h3>
+              <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Ações sensíveis da conta profissional. Use apenas quando tiver certeza.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-4 lg:grid-cols-2">
+            <form action={cancelProfessionalSubscription} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
+              <h4 className="font-semibold text-red-800 dark:text-red-100">Cancelar assinatura</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Cancela o plano profissional na Potilar e transforma a conta em particular. Para confirmar, escreva CANCELAR.
+              </p>
+              <input
+                name="confirmation"
+                placeholder="CANCELAR"
+                className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
+              />
+              <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-700 px-4 text-sm font-semibold text-white">
+                Cancelar assinatura
+              </button>
+            </form>
+
+            <form action={requestAccountDeletion} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
+              <h4 className="font-semibold text-red-800 dark:text-red-100">Eliminar conta pública</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                Retira a página profissional do ar e pausa seus anúncios. Para confirmar, escreva EXCLUIR.
+              </p>
+              <input
+                name="confirmation"
+                placeholder="EXCLUIR"
+                className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
+              />
+              <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-slate-950 dark:text-red-200">
+                Eliminar conta pública
+              </button>
+            </form>
+          </div>
+        </section>}
       </div>
     </main>
   );

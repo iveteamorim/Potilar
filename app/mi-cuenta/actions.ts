@@ -1,5 +1,6 @@
 'use server';
 
+import { isPreparedBroker } from '@/lib/adminCreatedBroker';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -38,12 +39,15 @@ export async function updateProfessionalProfile(formData: FormData) {
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
-    redirect('/mi-cuenta?profile_error=not_professional');
+  const managedBroker = isPreparedBroker(user);
+  const preparedBroker = profile?.account_type === 'particular' && managedBroker;
+  const optionalCreci = managedBroker && !profile?.creci;
+  if (!profile || (!preparedBroker && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
+    redirect('/mi-cuenta?secao=perfil-publico&profile_error=not_professional');
   }
 
-  if (creci.length < 3) {
-    redirect('/mi-cuenta?profile_error=creci');
+  if ((!optionalCreci || creci) && creci.length < 3) {
+    redirect('/mi-cuenta?secao=perfil-publico&profile_error=creci');
   }
 
   const creciChanged = (profile.creci ?? '') !== creci;
@@ -57,22 +61,21 @@ export async function updateProfessionalProfile(formData: FormData) {
     ...(creciChanged ? { creci_verified: false, creci_verified_at: null } : {})
   };
 
-  let { error } = await supabase.from('profiles').update(updatePayload).eq('id', user.id);
+  const writer = managedBroker ? createAdminClient() : supabase;
+  const { data: saved, error } = await writer.from('profiles')
+    .update(updatePayload)
+    .eq('id', user.id)
+    .select('id')
+    .maybeSingle();
 
-  if (error && /languages|creci_verified|creci_verified_at|schema cache|column/i.test(error.message)) {
-    const { languages: _languages, creci_verified: _verified, creci_verified_at: _verifiedAt, ...fallbackPayload } = updatePayload;
-    const fallback = await supabase.from('profiles').update(fallbackPayload).eq('id', user.id);
-    error = fallback.error;
-  }
-
-  if (error) {
-    redirect(`/mi-cuenta?profile_error=${encodeURIComponent(error.message)}`);
+  if (error || !saved) {
+    redirect(`/mi-cuenta?secao=perfil-publico&profile_error=${encodeURIComponent(error?.message ?? 'Perfil não encontrado.')}`);
   }
 
   revalidatePath('/mi-cuenta');
   revalidatePath('/mi-cuenta/perfil');
   if (nextSlug) revalidatePath(`/anunciante/${nextSlug}`);
-  redirect('/mi-cuenta?profile_success=1');
+  redirect('/mi-cuenta?secao=perfil-publico&profile_success=1');
 }
 
 export async function updateListingContact(formData: FormData) {

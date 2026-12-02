@@ -1,3 +1,4 @@
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import type { Property } from '@/data/properties';
 import { isActiveFeaturedListing } from './listingLifecycle';
 import { distanceKm, isDefaultListingCoordinate, isKnownCityCenterCoordinate, isLatLngInsideRn, resolveListingCoordinates } from './locationCoordinates';
@@ -135,8 +136,10 @@ export function listingRowToProperty(row: ListingRow): Property {
     contactName: row.contact_name ?? undefined,
     contactPhone: row.contact_phone ?? undefined,
     contactWhatsapp: row.contact_whatsapp ?? undefined,
-    contactEmail: row.contact_email ?? undefined,
-    contactMethods: row.contact_methods ?? undefined,
+    contactEmail: isPortfolioManagerEmail(row.contact_email) ? undefined : row.contact_email ?? undefined,
+    contactMethods: isPortfolioManagerEmail(row.contact_email)
+      ? row.contact_methods?.filter((method) => method !== 'email')
+      : row.contact_methods ?? undefined,
     description: row.description,
     features: row.features,
     createdAt: row.created_at ?? undefined,

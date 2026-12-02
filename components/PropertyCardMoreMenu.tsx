@@ -16,10 +16,12 @@ export type PropertyCardMoreMenuItem = {
 
 export default function PropertyCardMoreMenu({
   items,
-  compact = false
+  compact = false,
+  profileCard = false
 }: {
   items: PropertyCardMoreMenuItem[];
   compact?: boolean;
+  profileCard?: boolean;
 }) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +77,7 @@ export default function PropertyCardMoreMenu({
     setOpen(true);
   }
 
-  const buttonSize = compact ? 'h-7 w-7' : 'h-8 w-8';
+  const buttonSize = profileCard ? 'h-9 w-9' : compact ? 'h-7 w-7' : 'h-8 w-8';
 
   return (
     <>
@@ -86,7 +88,7 @@ export default function PropertyCardMoreMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={toggleMenu}
-        className={`inline-flex ${buttonSize} shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300`}
+        className={`inline-flex ${buttonSize} shrink-0 items-center justify-center ${profileCard ? "rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800" : "rounded-lg text-slate-400"} transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300`}
       >
         <MoreHorizontal className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden="true" />
       </button>
@@ -116,7 +118,7 @@ export default function PropertyCardMoreMenu({
                     className={className}
                     onClick={() => setOpen(false)}
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                    <Icon className={`h-4 w-4 shrink-0 ${profileCard && item.key === "report" ? "text-red-600" : "text-slate-500"}`} aria-hidden="true" />
                     {item.label}
                   </a>
                 );
@@ -133,7 +135,7 @@ export default function PropertyCardMoreMenu({
                     setOpen(false);
                   }}
                 >
-                  <Icon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  <Icon className={`h-4 w-4 shrink-0 ${profileCard && item.key === "report" ? "text-red-600" : "text-slate-500"}`} aria-hidden="true" />
                   {item.label}
                 </button>
               );

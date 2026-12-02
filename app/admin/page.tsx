@@ -9,7 +9,7 @@ import { getPaymentCode } from '@/lib/pix';
 import { PLANS } from '@/lib/plans';
 import { getHighlightLifecycleState, getResolvedFeaturedExpiresAt, showsInPublicFeaturedCarousel } from '@/lib/listingLifecycle';
 import { PROPERTY_TYPES, usesResidentialLayoutFields } from '@/lib/propertyTypes';
-import { ensureApprovedListingExpiries, setMainImage, grantHighlight, updateCreciVerification, updateHighlightStatus, updateListingPaymentStatus, updateListingPropertyType, updateListingStatus } from './actions';
+import { extendBrokerLaunchTrial, ensureApprovedListingExpiries, setMainImage, grantHighlight, updateCreciVerification, updateHighlightStatus, updateListingPaymentStatus, updateListingPropertyType, updateListingStatus } from './actions';
 import LogoutButton from '@/components/LogoutButton';
 
 export const metadata: Metadata = {
@@ -82,6 +82,7 @@ async function hydrateListingLifecycleFields<
 }
 
 function formatPrice(value: number) {
+  if (!(value > 0)) return 'Sob consulta';
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
@@ -259,6 +260,12 @@ export default async function AdminPage({
   }
 
   const ownerIds = Array.from(new Set((listings ?? []).map((listing) => listing.owner_id).filter(Boolean)));
+  const launchTrialDeadlines = new Map<string, string>();
+  if (ownerIds.length > 0) {
+    const { data } = await createAdminClient().from('launch_broker_imports')
+      .select('broker_id,trial_expires_at').in('broker_id', ownerIds).not('trial_expires_at', 'is', null);
+    for (const row of data ?? []) launchTrialDeadlines.set(row.broker_id, row.trial_expires_at);
+  }
   let advertiserProfiles = new Map<string, { document: string | null; accountType: string | null; creci: string | null; creciVerified: boolean; role: string | null; fullName: string | null; email: string | null; phone: string | null; createdAt: string | null }>();
   if (ownerIds.length > 0) {
     let { data: profileDocs, error: profileDocsError } = await supabase
@@ -381,9 +388,8 @@ export default async function AdminPage({
           </div>
           <div className="flex flex-wrap gap-2">
           <Link href="/admin/vitrines" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Preparar vitrine de corretor</Link>
-          <Link href="/admin/corretores" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
-            Corretores
-          </Link>
+          <Link href="/admin/comunicados" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Comunicados</Link>
+          <Link href="/admin/corretores" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Corretores</Link>
           <Link href="/admin/leads" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
             Leads e importações
           </Link>
@@ -634,6 +640,14 @@ export default async function AdminPage({
                           </p>
                         )}
                       </div>
+                      {launchTrialDeadlines.has(listing.owner_id) && (
+                        <form action={extendBrokerLaunchTrial} className="mt-2 flex flex-wrap items-center gap-2">
+                          <input type="hidden" name="broker_id" value={listing.owner_id} />
+                          <input type="hidden" name="expiry" value={launchTrialDeadlines.get(listing.owner_id)} />
+                          <span className="text-xs text-slate-500">Gratuito at&eacute; {formatDate(launchTrialDeadlines.get(listing.owner_id))}</span>
+                          <button className="rounded-xl border border-ocean-200 px-3 py-2 text-xs font-semibold text-ocean-800">Prorrogar por 30 dias gr&aacute;tis</button>
+                        </form>
+                      )}
                       {advertiserProfiles.get(listing.owner_id)?.creci && (
                         <div className="mt-2 flex flex-wrap gap-2">
                           <form action={updateCreciVerification}>

@@ -1,3 +1,4 @@
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import type { Metadata } from 'next';
 import AnunciarForm from '@/components/AnunciarForm';
 import Link from 'next/link';
@@ -55,6 +56,7 @@ export default async function AnunciarPage({
   let defaultName = '';
   let defaultPhone = '';
   let defaultEmail = '';
+  let hasPrivateLoginEmail = false;
   let defaultDocument = '';
   let accountType = 'particular';
   let isAdmin = false;
@@ -71,7 +73,8 @@ export default async function AnunciarPage({
     isAuthenticated = Boolean(user);
 
     if (user) {
-      defaultEmail = user.email ?? '';
+      hasPrivateLoginEmail = isPortfolioManagerEmail(user.email);
+      defaultEmail = hasPrivateLoginEmail ? '' : user.email ?? '';
       const { data: profile } = await supabase
         .from('profiles')
         .select('full_name,phone,account_type,advertiser_document,role')
@@ -120,6 +123,7 @@ export default async function AnunciarPage({
               defaultName={defaultName}
               defaultPhone={defaultPhone}
               defaultEmail={defaultEmail}
+              hasPrivateLoginEmail={hasPrivateLoginEmail}
               defaultDocument={defaultDocument}
               accountType={accountType}
               isAdmin={isAdmin}

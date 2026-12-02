@@ -16,10 +16,15 @@ export function brokerOtpClient(storage: Record<string, string>) {
 }
 
 export async function activeBrokerInvite(hash: string) {
-  const { data } = await createAdminClient().from('broker_portfolios')
+  const admin = createAdminClient();
+  const { data: handoff } = await admin.from('broker_account_handoffs')
+    .select('source_id').eq('claim_hash', hash).is('claimed_at', null)
+    .gt('expires_at', new Date().toISOString()).maybeSingle();
+  if (handoff) return { kind: 'account' as const };
+  const { data } = await admin.from('broker_portfolios')
     .select('slug').eq('claim_hash', hash).is('owner_id', null)
     .gt('expires_at', new Date().toISOString()).maybeSingle();
-  return data;
+  return data ? { kind: 'portfolio' as const } : null;
 }
 
 const pendingPasswordKey = 'potilar_broker_password_pending';

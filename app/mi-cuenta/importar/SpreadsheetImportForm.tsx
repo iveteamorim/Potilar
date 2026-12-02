@@ -1,7 +1,9 @@
 'use client';
 
+import { getListingCsvSeparator, parseCsvLine } from '@/lib/listingCsvImport';
+
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileDown, Table2, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileDown, Upload } from 'lucide-react';
 import type { importListingsFromCsv } from './actions';
 
 const SPREADSHEET_PLACEHOLDER = `Cole aqui (Ctrl + V) a planilha copiada do Excel, Google Sheets ou CSV.
@@ -18,20 +20,16 @@ Apartamento mobiliado;Apartamento;Aluguel;1800;Parnamirim;Nova Parnamirim;2;1;1;
 
 type ImportListingsAction = typeof importListingsFromCsv;
 
-function parseLine(line: string) {
-  const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-  return line.split(separator).map((value) => value.trim().replace(/^"|"$/g, ''));
-}
-
 function buildPreview(rawValue: string) {
   const lines = rawValue
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const separator = getListingCsvSeparator(lines[0] ?? '');
   const dataLines = lines[0]?.toLowerCase().includes('titulo') ? lines.slice(1) : lines;
   const rows = dataLines.map((line, index) => {
-    const [title, propertyType, transaction, price, city, neighborhood, bedrooms, bathrooms, parking, areaSqm, description] = parseLine(line);
+    const [title, propertyType, transaction, price, city, neighborhood, bedrooms, bathrooms, parking, areaSqm, description] = parseCsvLine(line, separator);
     const missing = [
       !title ? 'titulo' : null,
       !city ? 'cidade' : null,
@@ -68,35 +66,16 @@ export function SpreadsheetImportForm({
   const hasRows = preview.total > 0;
 
   return (
-    <form action={action} className="mt-5 grid gap-4 lg:grid-cols-[250px_minmax(420px,680px)_180px] lg:items-end">
-      <div className="rounded-2xl border border-dashed border-ocean-200 bg-ocean-50/60 p-4 text-sm text-ocean-900 dark:border-ocean-900 dark:bg-ocean-950/30 dark:text-ocean-100">
-        <Table2 className="h-7 w-7" />
-        <p className="mt-3 font-semibold">Como importar</p>
-        <ol className="mt-3 space-y-1.5 text-xs leading-5">
-          <li>1. Abra sua planilha</li>
-          <li>2. Selecione as linhas</li>
-          <li>3. Copie com Ctrl + C</li>
-          <li>4. Cole aqui com Ctrl + V</li>
-        </ol>
-        <div className="mt-3 rounded-xl bg-white/70 p-3 text-xs leading-5 text-ocean-800 dark:bg-slate-950/50 dark:text-ocean-100">
-          <p className="font-semibold">Aceitamos</p>
-          <p className="mt-1">Excel, Google Sheets, LibreOffice e CSV.</p>
-        </div>
-        <a
-          href={`data:text/csv;charset=utf-8,${encodeURIComponent(EXAMPLE_FILE)}`}
-          download="modelo-importacao-potilar.csv"
-          className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-ocean-800 underline-offset-4 hover:underline dark:text-ocean-100"
-        >
-          <FileDown className="h-4 w-4" />
-          Baixar modelo CSV
-        </a>
-      </div>
-
+    <form action={action} className="space-y-4">
       <div className="min-w-0">
         <label className="block text-sm font-semibold text-slate-800 dark:text-slate-100" htmlFor="csv">
           Cole os dados da planilha
         </label>
+        <p id="csv-help" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Copie os dados do Excel, do Google Sheets ou de um arquivo CSV e cole abaixo, incluindo a primeira linha com os nomes das colunas.
+        </p>
         <textarea
+          aria-describedby="csv-help"
           id="csv"
           name="csv"
           required
@@ -139,11 +118,15 @@ export function SpreadsheetImportForm({
         )}
       </div>
 
-      <div className="flex lg:h-full lg:items-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(EXAMPLE_FILE)} download="modelo-importacao-potilar.csv"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-700 underline dark:text-ocean-200">
+          <FileDown className="h-4 w-4" aria-hidden="true" /> Baixar modelo CSV
+        </a>
         <button
           type="submit"
           disabled={disabled || !hasRows || preview.valid === 0}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-ocean-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-ocean-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
         >
           <Upload className="h-4 w-4" />
           {hasRows ? `Importar ${preview.valid || ''}`.trim() : 'Importar planilha'}

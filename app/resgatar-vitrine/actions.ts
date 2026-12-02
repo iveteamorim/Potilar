@@ -49,8 +49,8 @@ export async function finishBrokerClaim(form: FormData) {
   const admin = createAdminClient();
   const { data: attempt } = await admin.from('broker_claim_attempts').select('email,claim_hash')
     .eq('state_hash', brokerClaimHash(state)).gt('expires_at', new Date().toISOString()).maybeSingle();
-  if (!user?.email_confirmed_at || !attempt || user.email?.toLowerCase() !== attempt.email
-    || !await activeBrokerInvite(attempt.claim_hash)) redirect('/resgatar-vitrine?estado=invalido');
+  const invite = attempt ? await activeBrokerInvite(attempt.claim_hash) : null;
+  if (!user?.email_confirmed_at || !attempt || user.email?.toLowerCase() !== attempt.email || !invite) redirect('/resgatar-vitrine?estado=invalido');
 
   const needsPassword = await brokerNeedsPassword(user);
   if (needsPassword === null) redirect('/resgatar-vitrine?estado=erro');
@@ -62,11 +62,11 @@ export async function finishBrokerClaim(form: FormData) {
     const { error } = await supabase.auth.updateUser({ password, data: completedBrokerSignupData });
     if (error) redirect('/resgatar-vitrine?estado=senha');
   }
-  const { error } = await admin.rpc('claim_broker_portfolio', {
+  const { error } = await admin.rpc(invite.kind === 'account' ? 'claim_broker_account_handoff' : 'claim_broker_portfolio', {
     p_hash: attempt.claim_hash, p_user: user.id, p_email: attempt.email
   });
   if (error) redirect('/resgatar-vitrine?estado=erro');
   await admin.from('broker_claim_attempts').delete().eq('claim_hash', attempt.claim_hash);
   cookies().set(brokerVerifiedCookie, '', { path: '/resgatar-vitrine', maxAge: 0 });
-  redirect('/mi-cuenta');
+  redirect('/mi-cuenta?secao=anuncios');
 }

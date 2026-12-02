@@ -21,6 +21,7 @@ import {
   usesResidentialLayoutFields,
   type PropertyType
 } from '@/lib/propertyTypes';
+import PrecoJustoRNAdvisor from '@/components/PrecoJustoRNAdvisor';
 import { saveListingEditorChanges } from '@/app/mi-cuenta/saveListingEditor';
 
 type ListingEditorData = {
@@ -33,6 +34,7 @@ type ListingEditorData = {
   bedrooms: number;
   bathrooms: number;
   parking: number;
+  area_sqm?: number | null;
   location: string;
   neighborhood?: string | null;
   community?: string | null;
@@ -457,6 +459,24 @@ export default function ListingEditorForm({
 
   return (
     <form className="glass-card space-y-5 p-6">
+      <PrecoJustoRNAdvisor
+        price={price}
+        transaction={transaction}
+        propertyType={propertyType}
+        location={location}
+        neighborhood={neighborhood}
+        bedrooms={bedrooms}
+        bathrooms={bathrooms}
+        parking={parking}
+        areaSqm={String(listing.area_sqm ?? '')}
+        imageCount={images.length + newPhotos.length}
+        isFurnished={isFurnished}
+        isPetFriendly={isPetFriendly}
+        videoUrl={videoUrl}
+        tourUrl={tourUrl}
+        featureCount={splitFeatures(features).length}
+        descriptionLength={description.length}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Título do anúncio" className="rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
         <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Preço" className="rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />

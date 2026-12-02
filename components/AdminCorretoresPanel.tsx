@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormStatus } from 'react-dom';
-import { createPendingCorretores, grantCorretorAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
+import { createPendingCorretores, grantCorretorAccess, issueCorretorFirstAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
 
 export type AdminCorretorItem = {
   id: string;
@@ -12,6 +12,8 @@ export type AdminCorretorItem = {
   phone: string | null;
   loginEmail: string | null;
   accessGrantedAt: string | null;
+  accessActivated: boolean;
+  canSetAgency?: boolean;
 };
 
 function formatWhen(value: string) {
@@ -24,7 +26,7 @@ function formatWhen(value: string) {
   }).format(new Date(value));
 }
 
-function OpenPanelButton() {
+function OpenPanelButton({ agency = false }: { agency?: boolean }) {
   const { pending } = useFormStatus();
 
   return (
@@ -33,7 +35,7 @@ function OpenPanelButton() {
       disabled={pending}
       className="h-10 rounded-2xl border border-[#07194A] px-4 text-sm font-semibold text-[#07194A] disabled:opacity-60"
     >
-      {pending ? 'Abrindo...' : 'Abrir painel'}
+      {pending ? 'Abrindo...' : agency ? 'Abrir como imobiliária' : 'Abrir painel'}
     </button>
   );
 }
@@ -45,11 +47,29 @@ function accessText(item: CreatedCorretorAccess) {
 export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorretorItem[] }) {
   const router = useRouter();
   const [lines, setLines] = useState('');
+  const [accountType, setAccountType] = useState<'corretor' | 'imobiliaria'>('corretor');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState('');
   const [created, setCreated] = useState<CreatedCorretorAccess[]>([]);
 
-  const pending = brokers.filter((broker) => !broker.accessGrantedAt);
+  const [firstAccess, setFirstAccess] = useState<{ id: string; url: string } | null>(null);
+
+  async function generateFirstAccess(id: string) {
+    setBusy(id);
+    setStatus('');
+    setFirstAccess(null);
+    try {
+      const result = await issueCorretorFirstAccess(id);
+      if (result.url) setFirstAccess({ id, url: result.url });
+      else setStatus(result.error ?? 'Não foi possível gerar o link.');
+    } catch {
+      setStatus('Não foi possível gerar o link.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const pending = brokers.filter((broker) => !broker.accessActivated && !broker.accessGrantedAt);
 
   async function addBrokers(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,27 +77,25 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
     setStatus('');
 
     try {
-      const result = await createPendingCorretores(lines);
+      const result = await createPendingCorretores(lines, accountType);
       setStatus(
-        result.skipped.length
-          ? `${result.created} cadastrado(s). ${result.skipped.join(' ')}`
-          : `${result.created} corretor(es) cadastrado(s) sem acesso.`
+        [result.created > 0 ? `${result.created} conta(s) cadastrada(s) sem acesso.` : '', ...result.skipped].filter(Boolean).join(' ')
       );
       if (result.created > 0) setLines('');
       router.refresh();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Não foi possível cadastrar.');
+    } catch {
+      setStatus('Não foi possível cadastrar. Recarregue a página e tente novamente.');
     } finally {
       setBusy('');
     }
   }
 
-  async function grantOne(broker: AdminCorretorItem, email?: string) {
+  async function grantOne(broker: AdminCorretorItem) {
     setBusy(broker.id);
     setStatus('');
 
     try {
-      const access = await grantCorretorAccess(broker.id, email);
+      const access = await grantCorretorAccess(broker.id);
       setCreated((current) => [access, ...current.filter((item) => item.id !== access.id)]);
       router.refresh();
     } catch (error) {
@@ -138,14 +156,29 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
     <div className="space-y-6">
       <form onSubmit={addBrokers} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <h2 className="text-lg font-semibold text-slate-950 dark:text-white">Cadastrar sem e-mail</h2>
+        <label className="mt-3 block text-sm font-semibold">Tipo de conta
+          <select value={accountType} onChange={(event) => {
+            setAccountType(event.target.value === 'imobiliaria' ? 'imobiliaria' : 'corretor');
+          }} className="mt-1 block rounded-xl border border-sand-200 px-3 py-2">
+            <option value="corretor">Corretor</option>
+            <option value="imobiliaria">Imobiliária</option>
+          </select>
+        </label>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Um nome por linha já cria a conta. CRECI e telefone são opcionais. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
+          {accountType === 'imobiliaria'
+            ? 'Digite um nome de imobiliária por linha. CNPJ e CRECI PJ podem ser preenchidos depois em Minha conta → Dados da conta.'
+            : 'Use uma linha por corretor: nome | CRECI | telefone | CPF. Só o nome é obrigatório.'}
         </p>
+        {accountType === 'imobiliaria' && (
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Se já tiver os dados, use Nome | CRECI PJ | telefone | CNPJ. Deixe vazios os campos que não tiver.
+          </p>
+        )}
         <textarea
           value={lines}
           onChange={(event) => setLines(event.target.value)}
           rows={8}
-          placeholder={'Victor\nMaria Silva | 12345-F | 84999990000'}
+          placeholder={accountType === 'imobiliaria' ? 'Nome da imobiliária' : 'Nome do corretor | CRECI | telefone | CPF'}
           className="mt-4 w-full rounded-2xl border border-sand-200 px-4 py-3 text-sm outline-none focus:border-ocean-700 dark:border-slate-700 dark:bg-slate-900"
         />
         <button
@@ -153,7 +186,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
           disabled={busy === 'add' || lines.trim().length < 2}
           className="mt-4 h-11 rounded-2xl bg-ocean-700 px-5 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy === 'add' ? 'Salvando...' : 'Cadastrar corretores'}
+          {busy === 'add' ? 'Salvando...' : 'Cadastrar contas'}
         </button>
       </form>
 
@@ -187,6 +220,12 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                 {item.note && <p className="mt-1 text-amber-800">{item.note}</p>}
                 <button type="button" onClick={() => copyText(accessText(item))} className="mt-2 text-sm font-semibold text-ocean-700">
                   Copiar
+                </button>
+                <button type="button" onClick={() => copyText(item.login)} className="ml-4 mt-2 text-sm font-semibold text-ocean-700">
+                  Copiar usuário
+                </button>
+                <button type="button" onClick={() => copyText(item.password)} className="ml-4 mt-2 text-sm font-semibold text-ocean-700">
+                  Copiar senha
                 </button>
               </div>
             ))}
@@ -224,7 +263,9 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                   <p className="mt-1 text-sm text-slate-500">
                     {[broker.creci ? `CRECI ${broker.creci}` : 'Sem CRECI', broker.phone ? broker.phone : 'Sem telefone'].join(' · ')}
                   </p>
-                  {broker.accessGrantedAt ? (
+                  {broker.accessActivated ? (
+                    <p className="mt-1 text-sm font-semibold text-emerald-700">Acesso entregue &middot; e-mail confirmado</p>
+                  ) : broker.accessGrantedAt ? (
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                       Acesso entregue: {broker.loginEmail}
                       {` · ${formatWhen(broker.accessGrantedAt)}`}
@@ -235,11 +276,32 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                     <p className="mt-1 text-sm font-semibold text-amber-700">Sem acesso</p>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                {!broker.accessActivated && <div className="flex shrink-0 flex-wrap gap-2">
+                  <button type="button" onClick={() => generateFirstAccess(broker.id)} disabled={Boolean(busy)}
+                    className="h-10 rounded-2xl bg-ocean-700 px-4 text-sm font-semibold text-white disabled:opacity-60">
+                    Gerar link de primeiro acesso
+                  </button>
+                  {firstAccess?.id === broker.id && (
+                    <div className="w-full space-y-2">
+                      <input aria-label="Link de primeiro acesso" readOnly value={firstAccess.url}
+                        className="w-full rounded-xl border border-sand-200 px-3 py-2 text-sm" />
+                      <button type="button" onClick={() => copyText(firstAccess.url)} className="text-sm font-semibold underline">
+                        Copiar link privado
+                      </button>
+                      <p className="text-xs">Válido por 24 horas e para um único uso.</p>
+                    </div>
+                  )}
                   <form action={openCorretorPanel}>
                     <input type="hidden" name="id" value={broker.id} />
                     <OpenPanelButton />
                   </form>
+                  {broker.canSetAgency && (
+                    <form action={openCorretorPanel}>
+                      <input type="hidden" name="id" value={broker.id} />
+                      <input type="hidden" name="accountType" value="imobiliaria" />
+                      <OpenPanelButton agency />
+                    </form>
+                  )}
                   <button
                     type="button"
                     onClick={() => grantOne(broker)}
@@ -258,7 +320,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                       Remover
                     </button>
                   )}
-                </div>
+                </div>}
               </div>
             </article>
           ))}

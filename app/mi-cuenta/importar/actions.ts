@@ -1,75 +1,19 @@
 'use server';
 
+import { isPendingPreparedAgency } from '@/lib/adminCreatedBroker';
+import { ALLOWED_PROPERTY_TYPES, ALLOWED_TRANSACTIONS, normalizeChoice, parseListingCsv, parseNumber, type ImportRow } from '@/lib/listingCsvImport';
+
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { slugify } from '@/lib/slugify';
 import { cities as RN_CITIES } from '@/data/cities';
 import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 
-type ImportRow = {
-  title: string;
-  propertyType: string;
-  transaction: string;
-  price: number;
-  city: string;
-  neighborhood: string | null;
-  bedrooms: number;
-  bathrooms: number;
-  parking: number;
-  areaSqm: number | null;
-  description: string;
-  images: string[];
-};
-
-const ALLOWED_PROPERTY_TYPES = ['Casa', 'Apartamento', 'Terreno', 'Kitnet/Conjugado', 'Ponto comercial'];
-const ALLOWED_TRANSACTIONS = ['Compra', 'Aluguel', 'Temporada'];
 const MAX_IMPORT_ROWS = 120;
 const USER_AGENT = 'PotilarImporter/1.0 (+https://potilar.com.br)';
-
-function parseCsvLine(line: string) {
-  const values: string[] = [];
-  let current = '';
-  let insideQuotes = false;
-
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    const next = line[index + 1];
-
-    if (char === '"' && next === '"') {
-      current += '"';
-      index += 1;
-      continue;
-    }
-
-    if (char === '"') {
-      insideQuotes = !insideQuotes;
-      continue;
-    }
-
-    if ((char === ';' || char === ',' || char === '\t') && !insideQuotes) {
-      values.push(current.trim());
-      current = '';
-      continue;
-    }
-
-    current += char;
-  }
-
-  values.push(current.trim());
-  return values;
-}
-
-function parseNumber(value: string, fallback = 0) {
-  const normalized = value.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function normalizeChoice(value: string, allowed: string[], fallback: string) {
-  const normalized = slugify(value);
-  return allowed.find((item) => slugify(item) === normalized) ?? fallback;
-}
 
 function cleanHtml(value: string) {
   return decodeXml(
@@ -195,52 +139,6 @@ function parseRowsFromXml(xml: string): ImportRow[] {
     .filter((row) => row.title && row.city && row.description);
 }
 
-function parseRows(csv: string): ImportRow[] {
-  const lines = csv
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const rows = lines[0]?.toLowerCase().includes('titulo') ? lines.slice(1) : lines;
-
-  return rows
-    .map((line) => {
-      const [
-        title,
-        propertyType,
-        transaction,
-        price,
-        city,
-        neighborhood,
-        bedrooms,
-        bathrooms,
-        parking,
-        areaSqm,
-        description,
-        images
-      ] = parseCsvLine(line);
-
-      return {
-        title: title?.trim(),
-        propertyType: normalizeChoice(propertyType ?? '', ALLOWED_PROPERTY_TYPES, 'Casa'),
-        transaction: normalizeChoice(transaction ?? '', ALLOWED_TRANSACTIONS, 'Aluguel'),
-        price: Math.max(0, Math.round(parseNumber(price ?? '0'))),
-        city: city?.trim(),
-        neighborhood: neighborhood?.trim() || null,
-        bedrooms: Math.max(0, Math.round(parseNumber(bedrooms ?? '0'))),
-        bathrooms: Math.max(0, Math.round(parseNumber(bathrooms ?? '0'))),
-        parking: Math.max(0, Math.round(parseNumber(parking ?? '0'))),
-        areaSqm: areaSqm ? Math.max(0, parseNumber(areaSqm)) : null,
-        description: description?.trim(),
-        images: (images ?? '')
-          .split('|')
-          .map((url) => url.trim())
-          .filter((url) => /^https?:\/\//i.test(url))
-      };
-    })
-    .filter((row) => row.title && row.city && row.description);
-}
-
 export async function importListingsFromCsv(formData: FormData) {
   const csv = String(formData.get('csv') ?? '').trim();
   const supabase = createClient();
@@ -258,22 +156,23 @@ export async function importListingsFromCsv(formData: FormData) {
     .eq('id', user.id)
     .single();
 
+  if (isPendingPreparedAgency(user, profile?.account_type)) redirect('/mi-cuenta/perfil#documentos');
   if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const rows = parseRows(csv).slice(0, MAX_IMPORT_ROWS);
+  const rows = parseListingCsv(csv).slice(0, MAX_IMPORT_ROWS);
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=empty');
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'planilha');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}`);
 }
 
-async function insertImportedRows(rows: ImportRow[]) {
+async function insertImportedRows(rows: ImportRow[], source: 'planilha' | 'xml' | 'portal') {
   const supabase = createClient();
   const {
     data: { user }
@@ -289,23 +188,16 @@ async function insertImportedRows(rows: ImportRow[]) {
     .eq('id', user.id)
     .single();
 
+  if (isPendingPreparedAgency(user, profile?.account_type)) redirect('/mi-cuenta/perfil#documentos');
   if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const snapshot = await getListingCapacitySnapshot(user.id, profile);
-  const availableSlots = snapshot.importableSlots;
-
-  if (availableSlots <= 0) {
-    redirect(`/mi-cuenta/importar?error=import_limit&limit=${snapshot.coveredLimit}&available=0`);
-  }
-
-  const acceptedRows = rows.slice(0, availableSlots);
-  const skipped = rows.length - acceptedRows.length;
-
   const now = Date.now();
   const contactName = profile.company_name || profile.full_name || user.email || 'Anunciante';
-  const payload = acceptedRows.map((row, index) => ({
+  const accountEmail = profile.email ?? user.email ?? null;
+  const listingEmail = isPortfolioManagerEmail(accountEmail) ? null : accountEmail;
+  const payload = rows.map((row, index) => ({
     owner_id: user.id,
     title: row.title,
     slug: slugify(`${row.title}-${row.city}-${now}-${index}`),
@@ -326,23 +218,53 @@ async function insertImportedRows(rows: ImportRow[]) {
     contact_name: contactName,
     contact_phone: profile.phone ?? null,
     contact_whatsapp: profile.phone ?? null,
-    contact_email: profile.email ?? user.email ?? null,
-    contact_methods: profile.phone ? ['whatsapp'] : ['email'],
+    contact_email: listingEmail,
+    contact_methods: profile.phone ? ['whatsapp'] : listingEmail ? ['email'] : [],
     status: 'pending',
     payment_status: 'not_required',
     publication_kind: 'free'
   }));
 
-  let { error } = await supabase.from('listings').insert(payload as any);
+  if (profile.account_type === 'corretor') {
+    const { data, error } = await createAdminClient().rpc('import_launch_broker_listings', {
+      p_broker: user.id,
+      p_rows: payload
+    });
+
+    if (error && error.code !== 'PGRST202') {
+      redirect('/mi-cuenta/importar?error=launch_import&source=' + source);
+    }
+    if (data) {
+      if (!data.imported) redirect('/mi-cuenta/importar?error=launch_no_rows&source=' + source);
+      return {
+        imported: Number(data.imported),
+        skipped: rows.length - Number(data.imported),
+        limit: 20,
+        available: Number(data.remaining)
+      };
+    }
+  }
+
+  const snapshot = await getListingCapacitySnapshot(user.id, profile);
+  const availableSlots = snapshot.importableSlots;
+
+  if (availableSlots <= 0) {
+    redirect(`/mi-cuenta/importar?error=import_limit&limit=${snapshot.coveredLimit}&available=0&source=${source}`);
+  }
+
+  const acceptedRows = payload.slice(0, availableSlots);
+  const skipped = rows.length - acceptedRows.length;
+
+  let { error } = await supabase.from('listings').insert(acceptedRows as any);
 
   if (error && /publication_kind|column|schema cache/i.test(error.message)) {
-    const legacyPayload = payload.map(({ publication_kind: _kind, ...row }) => row);
+    const legacyPayload = acceptedRows.map(({ publication_kind: _kind, ...row }) => row);
     const retry = await supabase.from('listings').insert(legacyPayload as any);
     error = retry.error;
   }
 
   if (error) {
-    redirect(`/mi-cuenta/importar?error=${encodeURIComponent(error.message)}`);
+    redirect(`/mi-cuenta/importar?error=${encodeURIComponent(error.message)}&source=${source}`);
   }
 
   return {
@@ -377,7 +299,7 @@ export async function importListingsFromXml(formData: FormData) {
     redirect('/mi-cuenta/importar?error=xml_empty');
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'xml');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}&source=xml`);
 }
@@ -505,6 +427,7 @@ export async function importListingsFromPortal(formData: FormData) {
     .eq('id', user.id)
     .single();
 
+  if (isPendingPreparedAgency(user, profile?.account_type)) redirect('/mi-cuenta/perfil#documentos');
   if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
     redirect('/mi-cuenta/importar?error=professional');
   }
@@ -532,7 +455,7 @@ export async function importListingsFromPortal(formData: FormData) {
     redirect('/mi-cuenta/importar?error=portal_empty');
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'portal');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}&source=portal`);
 }

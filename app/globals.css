@@ -54,6 +54,17 @@ h2 {
   display: none !important;
 }
 
+html:has([data-mobile-broker-home]) .mobile-account-bar,
+html:has([data-mobile-broker-home]) .broker-home-footer {
+  display: none;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  html:not(.touch-ui):has([data-mobile-broker-home]) .broker-home-footer {
+    display: block;
+  }
+}
+
 @keyframes shine {
   0% {
     transform: translateX(0) skewX(-20deg);
@@ -63,4 +74,37 @@ h2 {
   100% {
     transform: translateX(420%) skewX(-20deg);
   }
+}
+
+@media (max-width: 1023px) {
+  body:has(main[data-inbox-list]) {
+    min-height: 0;
+  }
+}
+@media not ((min-width: 1024px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse))) {
+  .broker-account-layout:has([data-mobile-broker-home]) {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  .broker-account-layout:has([data-mobile-broker-home]) .broker-chat-height {
+    height: calc(100dvh - 11.5rem);
+  }
+
+  .broker-account-layout:has([data-mobile-broker-home]) .professional-dashboard-sidebar,
+.broker-account-layout:has([data-mobile-broker-home]) .broker-legacy-credit-tabs {
+    display: none;
+  }
+}
+
+html.touch-ui .broker-account-layout:has([data-mobile-broker-home]) {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+html.touch-ui .broker-account-layout:has([data-mobile-broker-home]) .professional-dashboard-sidebar,
+.broker-account-layout:has([data-mobile-broker-home]) .broker-legacy-credit-tabs {
+  display: none;
+}
+
+html.touch-ui .broker-account-layout:has([data-mobile-broker-home]) .broker-chat-height {
+  height: calc(100dvh - 11.5rem);
 }

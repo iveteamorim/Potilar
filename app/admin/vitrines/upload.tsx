@@ -1,32 +1,35 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { parseBrokerPortfolio } from '@/lib/brokerPortfolio';
 import { issueBrokerInvite, saveBrokerPortfolio } from './actions';
 
-export default function PortfolioUpload() {
+export default function PortfolioUpload({ portfolioSlug, inviteExpiresAt, mode = 'upload' }: { portfolioSlug?: string; inviteExpiresAt?: string | null; mode?: 'upload' | 'invite' }) {
+  const router = useRouter();
   const [raw, setRaw] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof parseBrokerPortfolio>>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState<{slug: string; publicUrl: string}>();
   const [invite, setInvite] = useState('');
 
   return <div className="space-y-4">
-    <label className="block">Arquivo JSON
+    {mode === 'upload' && <label className="block">Arquivo JSON
       <input type="file" accept=".json,application/json" disabled={busy} className="block"
         onChange={async event => {
-          setError(''); setPreview(undefined); setSaved(undefined); setInvite('');
+          setError(''); setPreview(undefined);
           const file = event.target.files?.[0];
           if (!file) return;
           try {
             const text = await file.text();
-            setPreview(parseBrokerPortfolio(text)); setRaw(text);
+            const batch = parseBrokerPortfolio(text);
+            if (portfolioSlug && batch.slug !== portfolioSlug) throw new Error('Este arquivo pertence a outra vitrine.');
+            setPreview(batch); setRaw(text);
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : 'Arquivo inválido.');
           }
         }} />
-    </label>
+    </label>}
     {error && <p role="alert">{error}</p>}
     {preview && <section className="space-y-3">
       <h2 className="font-semibold">{preview.name} · {preview.rows.length} fichas em rascunho</h2>
@@ -43,19 +46,24 @@ export default function PortfolioUpload() {
         try {
           const result = await saveBrokerPortfolio(raw);
           if (result.error || !result.slug || !result.publicUrl) setError(result.error || 'Não foi possível guardar.');
-          else setSaved({slug: result.slug, publicUrl: result.publicUrl});
+          else {
+            router.push('/mi-cuenta?vitrine=' + result.slug + '&secao=anuncios');
+            router.refresh();
+            setPreview(undefined);
+          }
         } catch { setError('Não foi possível guardar.'); }
         finally { setBusy(false); }
       }}>Guardar rascunhos</button>
     </section>}
-    {saved && <section className="space-y-3">
-      <p><a className="underline" href={saved.publicUrl}>Abrir vitrine pública</a></p>
+    {mode === 'invite' && portfolioSlug && <section className="space-y-3 rounded-lg border p-4">
+      <h2 className="font-semibold">Convite privado</h2>
+      {inviteExpiresAt && new Date(inviteExpiresAt) > new Date() && !invite && <p>Existe um convite ativo. Gerar outro invalida o anterior.</p>}
       <button type="button" disabled={busy} className="btn-primary" onClick={async () => {
         setBusy(true); setError('');
         try {
-          const result = await issueBrokerInvite(saved.slug);
+          const result = await issueBrokerInvite(portfolioSlug);
           if (result.error || !result.privateUrl) setError(result.error || 'Não foi possível emitir.');
-          else setInvite(result.privateUrl);
+          else { setInvite(result.privateUrl); router.refresh(); }
         } catch { setError('Não foi possível emitir.'); }
         finally { setBusy(false); }
       }}>Gerar novo convite de uso único (7 dias)</button>

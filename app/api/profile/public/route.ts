@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isPreparedBroker } from '@/lib/adminCreatedBroker';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -45,7 +46,10 @@ export async function PATCH(request: Request) {
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
+  const managedBroker = isPreparedBroker(user);
+  const preparedBroker = profile?.account_type === 'particular' && managedBroker;
+  const optionalCreci = managedBroker && !profile?.creci;
+  if (!profile || (!preparedBroker && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
     return NextResponse.json({ error: 'Perfil público disponível apenas para corretores e imobiliárias' }, { status: 403 });
   }
 
@@ -61,7 +65,7 @@ export async function PATCH(request: Request) {
   }
 
   const nextCreci = ('creci' in body ? body.creci : profile.creci)?.trim() || null;
-  if (!nextCreci || nextCreci.length < 3) {
+  if (nextCreci ? nextCreci.length < 3 : !optionalCreci) {
     return NextResponse.json({ error: 'Informe o CRECI para manter a página de corretor ou imobiliária.' }, { status: 400 });
   }
   const creciChanged = 'creci' in body && (profile.creci ?? null) !== nextCreci;
@@ -80,7 +84,8 @@ export async function PATCH(request: Request) {
 
   const selectCols = 'id,public_slug,banner_image_url,profile_image_url';
 
-  let { data: updated, error } = await supabase
+  const writer = (managedBroker ? tryCreateAdminClient() : null) ?? supabase;
+  let { data: updated, error } = await writer
     .from('profiles')
     .update(updatePayload)
     .eq('id', user.id)
@@ -89,7 +94,7 @@ export async function PATCH(request: Request) {
 
   if (error && /languages|creci_verified|creci_verified_at|schema cache|column/i.test(error.message)) {
     const { languages: _languages, creci_verified: _verified, creci_verified_at: _verifiedAt, ...fallbackPayload } = updatePayload;
-    const fallback = await supabase
+    const fallback = await writer
       .from('profiles')
       .update(fallbackPayload)
       .eq('id', user.id)

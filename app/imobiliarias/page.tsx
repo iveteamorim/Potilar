@@ -124,6 +124,19 @@ export default function ImobiliariasPage() {
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-ocean-200" aria-hidden="true" />
             <p>A cota grátis faz parte do produto. Sem fidelidade. Cancele o plano quando quiser.</p>
           </div>
+
+          <section id="solicitar-proposta" className="mt-5 flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-white/20 bg-white/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <h3 className="text-xl font-semibold text-white">Tem mais de {PLANS.professional.plus.listingLimit} imóveis para anunciar?</h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-ocean-50">
+                Conte pra gente quantos imóveis você quer manter ativos. A gente te passa o preço e explica como trazer seu catálogo para a PotiLar.
+              </p>
+            </div>
+            <Link href={contactHref + '#formulario'} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full bg-white px-5 py-2 text-sm font-semibold text-ocean-800 transition hover:bg-ocean-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:self-auto">
+              Solicitar proposta
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </section>
         </section>
 
         <section className="grid gap-4 md:grid-cols-3">
