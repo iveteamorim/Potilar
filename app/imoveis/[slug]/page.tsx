@@ -221,13 +221,6 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
   const phoneNumber = cleanPhone(contactPhone);
   const contactName = getPublicFirstName(property.contactName) || 'Anunciante';
   const advertiserDisplayName = advertiserProfile?.company_name || advertiserProfile?.full_name || contactName;
-  const advertiserInitials = String(advertiserDisplayName)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
   const hasAdvertiserContact = Boolean(property.contactPhone || property.contactWhatsapp || property.contactEmail);
   const isSuperFeatured = property.isFeatured && property.featuredPlan === 'super_30_days';
   const publishedOn = formatPublishedOn(property.createdAt);
@@ -286,8 +279,15 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
   const toolbarItemClass =
     'inline-flex flex-col items-center gap-1.5 text-center text-[11px] font-semibold text-slate-600 transition hover:text-ocean-800 dark:text-slate-300';
   const advertiserHref = advertiserProfile?.public_slug ? getPublicProfilePath(advertiserProfile.public_slug) : null;
-  const advertiserImageUrl = advertiserProfile?.profile_image_url?.trim() || '';
-  const isAgencyAdvertiser = advertiserProfile?.account_type === 'imobiliaria';
+  const advertiserImageUrl = advertiserProfile?.profile_image_url?.trim() || property.advertiserImageUrl?.trim() || '';
+  const advertiserAccountType = advertiserProfile?.account_type ?? property.advertiserAccountType;
+  const isAgencyAdvertiser = advertiserAccountType === 'imobiliaria';
+  const advertiserRole = isAgencyAdvertiser
+    ? 'Imobiliária'
+    : advertiserAccountType === 'corretor'
+      ? 'Corretor de imóveis'
+      : 'Proprietário particular';
+  const [advertiserInitial = 'A'] = (advertiserHref ? advertiserDisplayName : contactName).trim();
   const advertiserAvatar = advertiserImageUrl ? (
     <img
       src={advertiserImageUrl}
@@ -295,88 +295,94 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
       className={isAgencyAdvertiser ? 'max-h-full max-w-full object-contain' : 'h-full w-full object-cover'}
     />
   ) : (
-    <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">{advertiserInitials || 'P'}</span>
+    <span aria-hidden="true" className="grid h-full w-full place-items-center rounded-full bg-[#DFE9F5] text-xl font-bold uppercase text-ocean-950 dark:bg-slate-800 dark:text-slate-100">
+      {advertiserInitial}
+    </span>
   );
-  const advertiserIdentityClass = `flex h-14 w-14 flex-shrink-0 items-center justify-center${isAgencyAdvertiser || !advertiserImageUrl ? '' : ' overflow-hidden'}`;
+  const advertiserIdentityClass = 'flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full';
   const contactCard = (
-    <div className="space-y-5 rounded-2xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h3 className="text-lg font-bold text-ocean-950 dark:text-white">
-        {hasAdvertiserContact ? 'Contato do anunciante' : 'Contato Potilar'}
-      </h3>
-      <div className="flex items-center gap-3">
-        {advertiserHref ? (
-          <Link
-            href={advertiserHref}
-            className={advertiserIdentityClass}
-            aria-label={`Ver página de ${advertiserDisplayName}`}
-          >
-            {advertiserAvatar}
-          </Link>
-        ) : (
-          <div className={advertiserIdentityClass}>{advertiserAvatar}</div>
-        )}
-        <div className="min-w-0">
+    <div className="space-y-3">
+      <section className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-sm font-bold text-ocean-950 dark:text-white">
+          {hasAdvertiserContact ? 'Contato do anunciante' : 'Contato Potilar'}
+        </h3>
+        <div className="flex items-center gap-3">
           {advertiserHref ? (
-            <Link href={advertiserHref} className="block text-base font-bold text-ocean-950 hover:underline dark:text-white">
-              {advertiserDisplayName}
+            <Link
+              href={advertiserHref}
+              className={advertiserIdentityClass}
+              aria-label={`Ver página de ${advertiserDisplayName}`}
+            >
+              {advertiserAvatar}
             </Link>
           ) : (
-            <p className="text-base font-bold text-ocean-950 dark:text-white">{contactName}</p>
+            <div className={advertiserIdentityClass}>{advertiserAvatar}</div>
           )}
-          <p className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-agreste-600">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            Anunciante verificado
-          </p>
-          {memberSince && <p className="mt-1 text-xs font-medium text-slate-500">{memberSince}</p>}
+          <div className="min-w-0 border-l border-slate-100 pl-2.5 dark:border-slate-800">
+            {advertiserHref ? (
+              <Link href={advertiserHref} className="block text-xs font-bold text-ocean-950 hover:underline dark:text-white">
+                {advertiserDisplayName}
+              </Link>
+            ) : (
+              <p className="text-xs font-bold text-ocean-950 dark:text-white">{contactName}</p>
+            )}
+            <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300">{advertiserRole}</p>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-agreste-700 dark:text-agreste-200">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              Anunciante verificado
+            </p>
+            {memberSince && <p className="mt-1 text-xs font-medium text-slate-500">{memberSince}</p>}
+          </div>
         </div>
-      </div>
 
-      <div className="grid gap-3">
-        {whatsappHref && (
-          <WhatsAppStatLink
-            listingId={property.id}
-            href={whatsappHref}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3.5 text-sm font-bold text-white transition hover:bg-[#1ebe57]"
-          >
-            <WhatsAppGlyph />
-            WhatsApp
-          </WhatsAppStatLink>
-        )}
-        {property.ownerId && (
-          <ListingMessageButton
-            listingId={property.id}
-            ownerId={property.ownerId}
-            title={displayTitle}
-            buttonClassName="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-ocean-700 px-4 py-3.5 text-sm font-bold text-ocean-800 transition hover:bg-ocean-50 dark:border-ocean-300 dark:text-ocean-100"
-          />
-        )}
-        {!hasAdvertiserContact && !property.ownerId && (
-          <Link
-            href="/contato"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ocean-800 px-4 py-3.5 text-sm font-bold text-white"
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            Falar pelo formulario
-          </Link>
-        )}
-        {property.contactPhone && phoneNumber && (
-          <a href={`tel:+${phoneNumber}`} className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-ocean-700">
-            <Phone className="h-4 w-4" aria-hidden="true" />
-            Telefone
-          </a>
-        )}
-        {property.contactEmail && (
-          <a
-            href={`mailto:${property.contactEmail}?subject=${encodeURIComponent(`Interesse no anúncio ${property.title}`)}`}
-            className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-ocean-700"
-          >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            Email
-          </a>
-        )}
-      </div>
+        <div className="grid gap-2">
+          {whatsappHref && (
+            <WhatsAppStatLink
+              listingId={property.id}
+              href={whatsappHref}
+              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#008c3b] px-3 text-xs font-bold text-white transition hover:bg-[#007832]"
+            >
+              <WhatsAppGlyph />
+              WhatsApp
+            </WhatsAppStatLink>
+          )}
+          {property.ownerId && (
+            <ListingMessageButton
+              listingId={property.id}
+              ownerId={property.ownerId}
+              title={displayTitle}
+              buttonClassName="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-ocean-700 px-3 text-xs font-bold text-ocean-800 transition hover:bg-ocean-50 dark:border-ocean-300 dark:text-ocean-100 dark:hover:bg-slate-800"
+            />
+          )}
+          {!hasAdvertiserContact && !property.ownerId && (
+            <Link
+              href="/contato"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ocean-800 px-4 py-3.5 text-sm font-bold text-white"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Falar pelo formulario
+            </Link>
+          )}
+          {property.contactPhone && phoneNumber && (
+            <a href={`tel:+${phoneNumber}`} className="inline-flex min-h-7 items-center justify-center gap-1.5 text-xs font-semibold text-ocean-700 dark:text-ocean-200">
+              <Phone className="h-3 w-3" aria-hidden="true" />
+              Telefone
+            </a>
+          )}
+          {property.contactEmail && (
+            <a
+              href={`mailto:${property.contactEmail}?subject=${encodeURIComponent(`Interesse no anúncio ${property.title}`)}`}
+              className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-ocean-700"
+            >
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              Email
+            </a>
+          )}
+        </div>
 
-      <div className="grid grid-cols-4 gap-2 border-t border-sand-200 pt-4 dark:border-slate-800">
+      </section>
+
+      <div className="grid grid-cols-4 gap-2 rounded-xl border border-sand-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <ShareButtons title={displayTitle} url={detailUrl} toolbar />
         <a href="/seguranca" className={toolbarItemClass}>
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
