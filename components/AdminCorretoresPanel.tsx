@@ -72,12 +72,12 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
     }
   }
 
-  async function grantOne(broker: AdminCorretorItem, email?: string) {
+  async function grantOne(broker: AdminCorretorItem) {
     setBusy(broker.id);
     setStatus('');
 
     try {
-      const access = await grantCorretorAccess(broker.id, email);
+      const access = await grantCorretorAccess(broker.id);
       setCreated((current) => [access, ...current.filter((item) => item.id !== access.id)]);
       router.refresh();
     } catch (error) {
