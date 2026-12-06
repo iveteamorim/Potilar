@@ -143,9 +143,13 @@ export default function PropertyCard({
   panelActions?: ReactNode;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const [directImages, setDirectImages] = useState<Set<string>>(() => new Set());
+  const [loadedImage, setLoadedImage] = useState<string>();
   const isUserListing = property.id.startsWith('user-');
-  const images = property.images.length > 0 ? property.images : ['/og-home.svg'];
-  const image = images[imageIndex] ?? images[0];
+  const images = property.images.filter((url) => url && !failedImages.has(url));
+  const currentImageIndex = imageIndex < images.length ? imageIndex : 0;
+  const image = images[currentImageIndex];
   const displayTitle = getCleanPropertyTitle(property);
   const cardTitle = formatPropertyCardTitle(displayTitle);
   const imageAlt = `Anuncio de ${property.propertyType.toLowerCase()} em ${property.location}: ${displayTitle}`;
@@ -290,13 +294,24 @@ export default function PropertyCard({
   function showPreviousImage(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
-    setImageIndex((current) => (current === 0 ? images.length - 1 : current - 1));
+    setImageIndex((currentImageIndex + images.length - 1) % images.length);
   }
 
   function showNextImage(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
-    setImageIndex((current) => (current + 1) % images.length);
+    setImageIndex((currentImageIndex + 1) % images.length);
+  }
+
+  function handleImageError(url: string) {
+    if (/^https?:\/\//i.test(url) && !directImages.has(url)) {
+      setLoadedImage(undefined);
+      setDirectImages((current) => new Set(current).add(url));
+      return;
+    }
+
+    setFailedImages((current) => new Set(current).add(url));
+    setImageIndex((current) => current < images.length - 1 ? current : 0);
   }
 
   const contactRow = (
@@ -358,10 +373,21 @@ export default function PropertyCard({
 
   const imageBlock = (
     <div className={imageClassName}>
-        {image.startsWith('data:') || image.startsWith('blob:') ? (
-          <img src={image} alt={imageAlt} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-        ) : (
-          <Image src={image} alt={imageAlt} fill className="object-cover transition duration-500 group-hover:scale-105" />
+        <Image src="/og-home.svg" alt="" fill className="object-cover" />
+        {image && (
+          <Image
+            key={directImages.has(image) ? `direct:${image}` : image}
+            src={image}
+            alt={imageAlt}
+            fill
+            unoptimized={directImages.has(image)}
+            onLoad={() => setLoadedImage(image)}
+            onError={(event) => {
+              event.currentTarget.style.opacity = '0';
+              handleImageError(image);
+            }}
+            className={`object-cover transition duration-500 group-hover:scale-105 ${loadedImage === image ? 'opacity-100' : 'opacity-0'}`}
+          />
         )}
         {!panelPreview && (
           <div className="absolute right-2 top-2 z-20">
@@ -386,10 +412,12 @@ export default function PropertyCard({
             {property.propertyType}
           </span>
         </div>
-        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-          <Camera className="h-3 w-3" aria-hidden="true" />
-          {imageIndex + 1}/{images.length}
-        </span>
+        {image && (
+          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+            <Camera className="h-3 w-3" aria-hidden="true" />
+            {currentImageIndex + 1}/{images.length}
+          </span>
+        )}
         {images.length > 1 && (
           <>
             <button
