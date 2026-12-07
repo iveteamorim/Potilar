@@ -30,10 +30,20 @@ type Props = {
 type Profile = PublicAdvertiserProfileRow;
 type ProfileListings = Awaited<ReturnType<typeof getProfileListings>>;
 
+async function resolveAdvertiser(slug: string) {
+  const publicProfile = await fetchPublicAdvertiserProfile(slug);
+  if (publicProfile?.public_slug?.toLowerCase() === decodeURIComponent(slug).trim().toLowerCase()) {
+    return { profile: publicProfile, portfolio: null };
+  }
+
+  const portfolio = await getPreparedBrokerPortfolio(slug);
+  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : publicProfile;
+  return { profile, portfolio };
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const portfolio = await getPreparedBrokerPortfolio(slug);
-  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
+  const { profile, portfolio } = await resolveAdvertiser(slug);
   if (!profile) {
     return { title: 'Anunciante não encontrado | Potilar' };
   }
@@ -177,8 +187,7 @@ function buildTabHref(slug: string, tipo: string) {
 
 export default async function AnunciantePage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const portfolio = await getPreparedBrokerPortfolio(slug);
-  const profile = portfolio ? await getPreparedBrokerProfile(portfolio) : await fetchPublicAdvertiserProfile(slug);
+  const { profile, portfolio } = await resolveAdvertiser(slug);
   if (!profile?.public_slug) notFound();
   const publicSlug = profile.public_slug;
 
