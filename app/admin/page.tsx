@@ -82,6 +82,8 @@ async function hydrateListingLifecycleFields<
 }
 
 function formatPrice(value: number) {
+  if (value === 0) return 'Sob consulta';
+
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
