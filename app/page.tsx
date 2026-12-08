@@ -206,14 +206,7 @@ export default async function HomePage() {
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">
               <span className="text-[#091A49] dark:text-white desktop:hidden">Destaques no RN</span>
-              <span className="hidden desktop:inline">
-                Imóveis em destaque
-                {featured.length > 0 ? (
-                  <span className="ml-2 text-base font-medium text-slate-500 dark:text-slate-400">
-                    {featured.length}
-                  </span>
-                ) : null}
-              </span>
+              <span className="hidden desktop:inline">Imóveis em destaque</span>
             </h2>
             <Link href="/imoveis" className="text-sm font-semibold text-ocean-700">
               <span className="text-[#091A49] desktop:hidden">Ver todos →</span>

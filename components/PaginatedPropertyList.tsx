@@ -40,7 +40,7 @@ export default function PaginatedPropertyList({ items, variant = 'grid' }: Props
       {items.length > PAGE_SIZE && (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-sand-200 pt-4 dark:border-slate-800 sm:flex-row">
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Pagina {safePage} de {totalPages} - {items.length} anuncios
+            Pagina {safePage} de {totalPages}
           </p>
           <div className="flex flex-wrap gap-2">
             <button

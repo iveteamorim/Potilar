@@ -264,9 +264,6 @@ export default async function ImoveisPage({
                   <h1 className="mt-1.5 font-sans text-2xl font-extrabold tracking-normal text-slate-950 dark:text-white sm:mt-2 sm:text-3xl">
                     Imóveis no RN
                   </h1>
-                  <p className="mt-1.5 text-sm font-semibold text-slate-600 dark:text-slate-300 sm:mt-2">
-                    {filtered.length} anúncios encontrados
-                  </p>
                 </div>
                 <TransactionTabs searchParams={searchParams} />
               </div>
