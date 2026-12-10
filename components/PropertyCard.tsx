@@ -220,7 +220,7 @@ export default function PropertyCard({
   const bodyPaddingClassName = isPanelCard
     ? 'gap-3 p-5 md:p-6'
     : isHorizontal
-      ? 'gap-3 p-4 md:px-6 md:py-4'
+      ? 'gap-3 px-4 pb-5 pt-2 md:px-6 md:pt-3'
     : isCompact
       ? 'gap-1.5 p-3'
       : 'gap-3 p-5';
