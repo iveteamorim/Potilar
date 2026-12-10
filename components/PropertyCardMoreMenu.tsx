@@ -16,10 +16,12 @@ export type PropertyCardMoreMenuItem = {
 
 export default function PropertyCardMoreMenu({
   items,
-  compact = false
+  compact = false,
+  prominent = false
 }: {
   items: PropertyCardMoreMenuItem[];
   compact?: boolean;
+  prominent?: boolean;
 }) {
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +77,9 @@ export default function PropertyCardMoreMenu({
     setOpen(true);
   }
 
-  const buttonSize = compact ? 'h-7 w-7' : 'h-8 w-8';
+  const buttonSize = prominent
+    ? 'h-11 w-12 rounded-xl bg-slate-100 dark:bg-slate-800 md:w-16'
+    : compact ? 'h-7 w-7 rounded-lg' : 'h-8 w-8 rounded-lg';
 
   return (
     <>
@@ -86,9 +90,9 @@ export default function PropertyCardMoreMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={toggleMenu}
-        className={`inline-flex ${buttonSize} shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300`}
+        className={`inline-flex ${buttonSize} shrink-0 items-center justify-center text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300`}
       >
-        <MoreHorizontal className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden="true" />
+        <MoreHorizontal className={prominent ? 'h-5 w-5' : compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden="true" />
       </button>
       {mounted &&
         open &&

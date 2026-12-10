@@ -200,13 +200,14 @@ export default function PropertyCard({
   const isHorizontal = variant === 'horizontal';
   const isCompact = variant === 'compact';
   const isPanelCard = panelPreview && isHorizontal;
+  const isPublicHorizontal = isHorizontal && !panelPreview;
   const cardShellClassName = isHorizontal
-    ? `${cardClassName} md:grid ${isPanelCard ? 'md:h-[19rem] md:grid-cols-[minmax(260px,36%)_1fr]' : 'md:grid-cols-[minmax(200px,32%)_1fr]'} md:items-stretch`
+    ? `${cardClassName} md:grid ${isPanelCard ? 'md:h-[19rem] md:grid-cols-[minmax(260px,36%)_1fr]' : 'md:grid-cols-[minmax(200px,29%)_minmax(0,1fr)]'} md:items-stretch`
     : cardClassName;
   const imageClassName = isHorizontal
     ? isPanelCard
       ? 'relative h-56 w-full overflow-hidden md:col-start-1 md:h-full'
-      : 'relative h-44 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[10.75rem]'
+      : 'relative h-52 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[18rem] md:rounded-r-xl'
     : isCompact
       ? 'relative aspect-[8/5] w-full shrink-0 overflow-hidden'
       : 'relative h-60 w-full overflow-hidden lg:h-64';
@@ -219,30 +220,28 @@ export default function PropertyCard({
   const bodyPaddingClassName = isPanelCard
     ? 'gap-3 p-5 md:p-6'
     : isHorizontal
-      ? hasContactActions
-        ? 'gap-2 px-3 pt-3 md:px-4 md:pt-4'
-        : 'gap-2 p-3 md:p-4'
+      ? 'gap-3 p-4 md:px-6 md:py-4'
     : isCompact
       ? 'gap-1.5 p-3'
       : 'gap-3 p-5';
   const titleClassName = isPanelCard
     ? 'text-xl md:text-2xl'
     : isHorizontal
-      ? 'text-lg md:text-xl'
+      ? 'text-xl md:text-2xl'
     : isCompact
       ? 'text-base'
       : 'text-xl';
   const priceClassName = isPanelCard
     ? 'text-2xl md:text-3xl'
     : isHorizontal
-      ? 'text-xl md:text-[1.35rem]'
+      ? 'text-2xl md:text-3xl'
       : isCompact
         ? 'text-[1.15rem]'
         : 'text-[1.7rem]';
   const specsClassName = isPanelCard
     ? 'mt-3 gap-x-5 gap-y-2 text-sm'
     : isHorizontal
-    ? 'mt-1.5 gap-x-4 gap-y-1 text-xs'
+    ? 'mt-2 gap-x-4 gap-y-1 text-sm'
     : isCompact
       ? 'mt-1.5 gap-x-3 gap-y-1 text-xs'
       : 'mt-3 gap-x-5 gap-y-2 text-sm';
@@ -257,8 +256,8 @@ export default function PropertyCard({
   const contactButtonClassName = isCompact || isHorizontal
     ? 'gap-1 px-1.5 py-1.5 text-[11px]'
     : 'gap-1.5 px-2 py-2 text-xs';
-  const primaryContactClassName = isHorizontal
-    ? `inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold ${contactButtonClassName}`
+  const primaryContactClassName = isPublicHorizontal
+    ? 'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-bold md:gap-2 md:text-base'
     : `inline-flex min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-lg font-semibold ${contactButtonClassName}`;
 
   async function shareListing() {
@@ -315,7 +314,7 @@ export default function PropertyCard({
   }
 
   const contactRow = (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className={`flex min-w-0 items-center ${isPublicHorizontal ? 'gap-2 md:gap-3' : 'gap-1.5'}`}>
       {hasPotilarChat && (
         <ListingMessageButton
           listingId={listingIdForChat}
@@ -352,7 +351,7 @@ export default function PropertyCard({
           Email
         </a>
       ) : null}
-      <PropertyCardMoreMenu items={moreMenuItems} compact={isCompact || isHorizontal} />
+      <PropertyCardMoreMenu items={moreMenuItems} compact={isCompact} prominent={isPublicHorizontal} />
     </div>
   );
 
@@ -360,13 +359,13 @@ export default function PropertyCard({
     <div
       className={
         isHorizontal
-          ? 'mt-2 border-t border-sand-100 pt-2.5 dark:border-slate-800'
+          ? 'mt-auto border-t border-sand-200 pt-3 dark:border-slate-800'
           : isCompact
             ? 'mt-auto border-t border-sand-100 p-2.5 dark:border-slate-800'
             : 'mt-auto border-t border-sand-100 p-4 dark:border-slate-800'
       }
     >
-      {showAdvertiserLine ? <AdvertiserContactLine property={property} compact={isCompact || isHorizontal} /> : null}
+      {showAdvertiserLine ? <AdvertiserContactLine property={property} compact={isCompact} /> : null}
       {hasContactActions ? contactRow : null}
     </div>
   ) : null;
@@ -405,10 +404,10 @@ export default function PropertyCard({
               {featuredLabel}
             </span>
           )}
-          <span className={`bg-sun-500 font-bold text-white ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
+          <span className={`bg-sun-500 font-bold text-white ${isPublicHorizontal ? 'rounded-lg px-3 py-1.5 text-sm' : isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
             {property.transaction}
           </span>
-          <span className={`bg-white/95 font-bold text-slate-800 ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
+          <span className={`bg-white/95 font-bold text-slate-800 ${isPublicHorizontal ? 'rounded-lg px-3 py-1.5 text-sm' : isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
             {property.propertyType}
           </span>
         </div>
