@@ -46,6 +46,9 @@ export function getPhraseSearchParams(phrase: string, transaction: string) {
     text = text.replace(type[1], ' ');
   }
 
+  // The beach name can match a neighborhood without requiring "praia" in the listing.
+  text = text.replace(/\bpraia\s+(?:de|da|do)\s+(?=[a-z])/g, ' ');
+
   const city = cityPatterns.find(({ pattern }) => pattern.test(text));
   if (city) {
     params.set('city', city.name);
