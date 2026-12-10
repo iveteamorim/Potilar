@@ -204,7 +204,7 @@ export default function MobileHome() {
               className="w-full rounded-xl border border-white/20 bg-transparent p-3 text-base text-white placeholder:text-white/50 focus:border-[#C6EF3A] focus:outline-none"
             />
             <p id="mobile-search-phrase-hint" className="text-sm text-white/65">
-              Escreva do seu jeito. Nós encontramos os imóveis para você.
+              Experimente buscar:
             </p>
             <div className="flex flex-wrap gap-2">
               {phraseExamples.map((example) => (
