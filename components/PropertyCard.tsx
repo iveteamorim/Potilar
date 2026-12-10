@@ -207,7 +207,7 @@ export default function PropertyCard({
   const imageClassName = isHorizontal
     ? isPanelCard
       ? 'relative h-56 w-full overflow-hidden md:col-start-1 md:h-full'
-      : 'relative h-52 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[18rem] md:rounded-r-xl'
+      : 'relative h-48 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[17rem] md:rounded-r-xl'
     : isCompact
       ? 'relative aspect-[8/5] w-full shrink-0 overflow-hidden'
       : 'relative h-60 w-full overflow-hidden lg:h-64';
@@ -220,7 +220,7 @@ export default function PropertyCard({
   const bodyPaddingClassName = isPanelCard
     ? 'gap-3 p-5 md:p-6'
     : isHorizontal
-      ? 'gap-3 px-4 pb-5 pt-2 md:px-6 md:pt-3'
+      ? 'gap-2.5 px-4 pb-5 pt-2 md:px-6 md:pt-3'
     : isCompact
       ? 'gap-1.5 p-3'
       : 'gap-3 p-5';
@@ -359,7 +359,7 @@ export default function PropertyCard({
     <div
       className={
         isHorizontal
-          ? 'mt-auto border-t border-sand-200 pt-3 dark:border-slate-800'
+          ? 'mt-auto border-t border-sand-200 pt-2.5 dark:border-slate-800'
           : isCompact
             ? 'mt-auto border-t border-sand-100 p-2.5 dark:border-slate-800'
             : 'mt-auto border-t border-sand-100 p-4 dark:border-slate-800'
