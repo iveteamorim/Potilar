@@ -1,7 +1,8 @@
 'use client';
 
 import { cities } from '@/data/cities';
-import { Calendar, Check, ChevronDown, Eye, Heart, Home, KeyRound, MapPin, Menu, MessageCircle, Search, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Eye, Heart, Home, KeyRound, MapPin, Menu, MessageCircle, Search, ShieldCheck, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
+import { getPhraseSearchParams } from '@/lib/phraseSearch';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -14,6 +15,11 @@ const transactions = [
 ] as const;
 
 const propertyTypes = ['', 'Casa', 'Apartamento', 'Terreno', 'Kitnet/Conjugado', 'Ponto comercial'] as const;
+const searchModes = [
+  { value: 'quick', label: 'Busca rápida', Icon: SlidersHorizontal },
+  { value: 'phrase', label: 'Busca por frase', Icon: Sparkles }
+] as const;
+const phraseExamples = ['Apartamento perto da praia', 'Casa com piscina', 'Imóvel até R$ 300 mil'];
 
 const menuLinks = [
   { label: 'Início', href: '/' },
@@ -32,10 +38,17 @@ export default function MobileHome() {
   const [transaction, setTransaction] = useState<(typeof transactions)[number]['value']>('Compra');
   const [propertyType, setPropertyType] = useState('');
   const [city, setCity] = useState('');
+  const [searchMode, setSearchMode] = useState<'quick' | 'phrase'>('quick');
+  const [phrase, setPhrase] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenedAt = useRef(0);
 
   function handleSearch() {
+    if (searchMode === 'phrase') {
+      if (phrase.trim()) router.push(`/imoveis?${getPhraseSearchParams(phrase, transaction)}`);
+      return;
+    }
+
     const params = new URLSearchParams();
     if (propertyType) params.set('propertyType', propertyType);
     if (transaction) params.set('transaction', transaction);
@@ -100,7 +113,24 @@ export default function MobileHome() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-xl space-y-3 px-4 pb-5 pt-4 md:max-w-none md:space-y-4 md:px-8 md:pb-8 md:pt-6">
+      <form className="mx-auto w-full max-w-xl space-y-4 bg-[#101a40] px-4 pb-5 pt-4 md:max-w-none md:space-y-6 md:px-8 md:pb-8 md:pt-6" onSubmit={(event) => {
+        event.preventDefault();
+        handleSearch();
+      }}>
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:gap-x-10" role="group" aria-label="Modo de busca">
+          {searchModes.map(({ value, label, Icon }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSearchMode(value)}
+              aria-pressed={searchMode === value}
+              className={`inline-flex items-center gap-2 border-b-2 pb-2 text-sm font-bold md:text-lg ${searchMode === value ? 'border-[#C6EF3A] text-[#C6EF3A]' : 'border-transparent text-white/65'}`}
+            >
+              <Icon className="h-4 w-4 md:h-5 md:w-5" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-[#0c2458] p-1 md:p-1.5">
           {transactions.map((option) => {
             const selected = transaction === option.value;
@@ -109,6 +139,7 @@ export default function MobileHome() {
               <button
                 key={option.value}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => setTransaction(option.value)}
                 className={`inline-flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-[13px] font-bold max-[359px]:gap-0.5 max-[359px]:px-0.5 max-[359px]:text-[11px] md:h-14 md:gap-2 md:text-lg ${
                   selected ? 'bg-[#C6EF3A] text-[#07194A]' : 'text-white'
@@ -121,6 +152,7 @@ export default function MobileHome() {
           })}
         </div>
 
+        {searchMode === 'quick' ? (
         <div className="grid gap-3 md:grid-cols-2">
         <label className="relative block">
           <span className="sr-only">Tipo de imóvel</span>
@@ -156,11 +188,38 @@ export default function MobileHome() {
           </datalist>
         </label>
         </div>
+        ) : (
+          <div className="space-y-3">
+            <label htmlFor="mobile-search-phrase" className="block text-sm font-bold md:text-lg">
+              Como é o imóvel que você procura?
+            </label>
+            <textarea
+              id="mobile-search-phrase"
+              value={phrase}
+              onChange={(event) => setPhrase(event.target.value)}
+              placeholder="Ex.: Casa com piscina em Natal, 3 quartos, até R$ 400 mil"
+              aria-describedby="mobile-search-phrase-hint"
+              maxLength={300}
+              rows={2}
+              className="w-full rounded-xl border border-white/20 bg-transparent p-3 text-base text-white placeholder:text-white/50 focus:border-[#C6EF3A] focus:outline-none"
+            />
+            <p id="mobile-search-phrase-hint" className="text-sm text-white/65">
+              Escreva do seu jeito. Nós encontramos os imóveis para você.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {phraseExamples.map((example) => (
+                <button key={example} type="button" onClick={() => setPhrase(example)} className="rounded-full border border-white/25 px-3 py-2 text-xs text-white/90 hover:border-[#C6EF3A] md:text-sm">
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <button
-          type="button"
-          onClick={handleSearch}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#C6EF3A] text-base font-bold text-[#07194A] md:h-14 md:text-lg"
+          type="submit"
+          disabled={searchMode === 'phrase' && !phrase.trim()}
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#C6EF3A] text-base font-bold text-[#07194A] disabled:opacity-60 md:h-16 md:text-2xl"
         >
           <Search className="h-5 w-5" aria-hidden="true" />
           Buscar imóveis
@@ -185,7 +244,7 @@ export default function MobileHome() {
             </div>
           ))}
         </div>
-      </div>
+      </form>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#091A49] pb-[env(safe-area-inset-bottom)]"

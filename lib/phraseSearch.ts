@@ -1,0 +1,51 @@
+import { cities } from '@/data/cities';
+
+const propertyTypes = [
+  ['Ponto comercial', /\bpontos? comercia(?:l|is)\b/],
+  ['Kitnet/Conjugado', /\b(?:kitnets?|conjugados?)\b/],
+  ['Apartamento', /\bapartamentos?\b/],
+  ['Terreno', /\bterrenos?\b/],
+  ['Casa', /\bcasas?\b/]
+] as const;
+
+function normalize(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function getPhraseSearchParams(phrase: string, transaction: string) {
+  const params = new URLSearchParams({ transaction });
+  let text = normalize(phrase);
+
+  const price = text.match(/\bate\s*(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d+)?)(?:\s*(milhao|milhoes|mil)\b)?/);
+  if (price) {
+    const multiplier = price[2] === 'mil' ? 1000 : price[2] ? 1000000 : 1;
+    const amount = Number(price[1].replace(/\./g, '').replace(',', '.')) * multiplier;
+    if (Number.isFinite(amount) && amount > 0) params.set('maxPrice', String(amount));
+    text = text.replace(price[0], ' ');
+  }
+
+  const bedrooms = text.match(/\b(\d+)\s*(?:quartos?|dormitorios?)\b/);
+  if (bedrooms) {
+    params.set('bedrooms', bedrooms[1]);
+    text = text.replace(bedrooms[0], ' ');
+  }
+
+  const type = propertyTypes.find(([, pattern]) => pattern.test(text));
+  if (type) {
+    params.set('propertyType', type[0]);
+    text = text.replace(type[1], ' ');
+  }
+
+  const city = cities.find((name) => {
+    const normalized = normalize(name);
+    return text.includes(` em ${normalized}`) && new RegExp(`\\bem ${normalized}\\b`).test(text);
+  });
+  if (city) {
+    params.set('city', city);
+    text = text.replace(`em ${normalize(city)}`, ' ');
+  }
+
+  const keywords = text.match(/[a-z0-9]+/g)?.filter((word) => !/^(?:a|as|o|os|um|uma|de|da|do|das|dos|em|no|na|com|e|imovel|imoveis|quero|procuro|perto)$/.test(word));
+  if (keywords?.length) params.set('q', keywords.join(' '));
+  return params;
+}
