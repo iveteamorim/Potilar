@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Bath, BedDouble, Box, Car, CheckCircle2, Flag, Lock, Mail, MapPin, MessageCircle, Phone, PlayCircle, Ruler, ShieldCheck } from 'lucide-react';
@@ -82,7 +83,8 @@ function getPublicFirstName(value?: string) {
   return value?.trim().split(/\s+/)[0] || '';
 }
 
-async function getProperty(slug: string): Promise<Property | null> {
+// Share the read between metadata and page rendering within this request only.
+const getProperty = cache(async function getProperty(slug: string): Promise<Property | null> {
   const normalizedSlug = decodeURIComponent(slug).toLowerCase();
   const staticProperty = properties.find((item) => item.slug === normalizedSlug || item.id === normalizedSlug);
   if (staticProperty) return staticProperty;
@@ -122,7 +124,7 @@ async function getProperty(slug: string): Promise<Property | null> {
   } catch {
     return null;
   }
-}
+});
 
 async function getAdvertiserProfile(ownerId?: string) {
   if (!ownerId) return null;
