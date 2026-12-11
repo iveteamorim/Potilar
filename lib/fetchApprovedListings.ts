@@ -44,6 +44,7 @@ export function isMissingColumnError(message: string) {
 }
 
 type FetchOptions = {
+  throwOnError?: boolean;
   withContact?: boolean;
   ownerId?: string;
   listingIds?: string[];
@@ -169,6 +170,7 @@ export async function fetchApprovedListingRows(supabase: SupabaseClient, options
     if (rpcRows.length > 0) {
       return enrichFeaturedListingRows(supabase, rpcRows as EnrichableListingRow[]);
     }
+    if (options.throwOnError) throw error;
     return [];
   }
 

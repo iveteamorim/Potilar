@@ -45,7 +45,11 @@ export default function MobileHome() {
 
   function handleSearch() {
     if (searchMode === 'phrase') {
-      if (phrase.trim()) router.push(`/imoveis?${getPhraseSearchParams(phrase, transaction)}`);
+      if (phrase.trim()) {
+        const params = getPhraseSearchParams(phrase, transaction);
+        params.set('searchMode', 'phrase');
+        router.push(`/imoveis?${params}`);
+      }
       return;
     }
 

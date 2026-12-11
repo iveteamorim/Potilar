@@ -9,6 +9,7 @@ import SaveSearchAlert from '@/components/SaveSearchAlert';
 import MapModalButton from '@/components/MapModalButton';
 import { createClient } from '@/lib/supabase/server';
 import { fetchApprovedListingRows } from '@/lib/fetchApprovedListings';
+import { recordSearchOutcome } from '@/lib/searchEvents.server';
 import { listingRowToProperty } from '@/lib/listings';
 import { enrichPublicListings } from '@/lib/advertiserProfiles';
 import { orderListingsForDisplay } from '@/lib/propertyOrdering';
@@ -223,10 +224,11 @@ export default async function ImoveisPage({
   searchParams: { [key: string]: string | string[] | undefined };
 }) {
   let approvedListings: Property[] = [];
+  let searchFailed = false;
 
   try {
     const supabase = createClient();
-    const data = await fetchApprovedListingRows(supabase, { withContact: false });
+    const data = await fetchApprovedListingRows(supabase, { withContact: false, throwOnError: true });
     const properties = orderListingsForDisplay((data as unknown as PublicListingRow[]).map(toProperty));
     try {
       approvedListings = await enrichPublicListings(supabase, properties);
@@ -234,10 +236,16 @@ export default async function ImoveisPage({
       approvedListings = properties;
     }
   } catch {
-    approvedListings = [];
+    searchFailed = true;
   }
 
-  const filtered = applyFilters(approvedListings, searchParams);
+  let filtered: Property[] = [];
+  try {
+    filtered = applyFilters(approvedListings, searchParams);
+  } catch {
+    searchFailed = true;
+  }
+  await recordSearchOutcome(searchParams, searchFailed ? null : filtered.length);
 
   return (
     <main className="border-t border-transparent bg-[#EAF3FF] dark:border-slate-800 dark:bg-slate-950 desktop:border-sand-200 desktop:bg-white">
@@ -275,7 +283,13 @@ export default async function ImoveisPage({
               </Suspense>
             </div>
             <Suspense fallback={<div className="glass-card h-40 animate-pulse" />}>
-              <PaginatedPropertyList items={filtered} variant="horizontal" />
+              {searchFailed ? (
+                <p role="alert" className="rounded-2xl bg-white p-4 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                  Não foi possível carregar os imóveis. Tente novamente.
+                </p>
+              ) : (
+                <PaginatedPropertyList items={filtered} variant="horizontal" />
+              )}
             </Suspense>
           </section>
         </div>
