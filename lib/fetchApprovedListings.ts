@@ -120,8 +120,8 @@ export async function fetchApprovedListingRows(supabase: SupabaseClient, options
     return query.order('created_at', { ascending: false });
   }
 
-  async function loadTableRows(client: SupabaseClient) {
-    let { data, error } = await runQuery(client, extendedSelect);
+  async function loadTableRows(client: SupabaseClient, columns = extendedSelect) {
+    let { data, error } = await runQuery(client, columns);
 
     if (error && isMissingColumnError(error.message)) {
       const fallback = await runQuery(client, greenLegacySelect, false);
@@ -152,7 +152,22 @@ export async function fetchApprovedListingRows(supabase: SupabaseClient, options
     }
   }
 
-  let { data, error } = await loadTableRows(supabase);
+  // The public RPC wins on merge. Avoid downloading the same fields twice.
+  // Keep the ID, expiry and featured fields for matching and null fallbacks.
+  const rpcIds = new Set(rpcRows.map((row) => row.id));
+  const columns = rpcRows.length
+    ? extendedSelect.split(',').filter((key) =>
+        key === 'id' || key === 'listing_expires_at' || key.startsWith('featured_') ||
+        !rpcRows.every((row) => Object.prototype.hasOwnProperty.call(row, key))
+      ).join(',')
+    : extendedSelect;
+
+  let { data, error } = await loadTableRows(supabase, columns);
+  // A listing may have been approved between reads or be missing from an older RPC.
+  if (!error && columns !== extendedSelect &&
+      (data as unknown as { id: string }[] | null)?.some((row) => !rpcIds.has(row.id))) {
+    ({ data, error } = await loadTableRows(supabase));
+  }
 
   if (error) {
     try {
@@ -326,10 +341,13 @@ export async function fetchPublicListingDetail(
     }
   }
 
-  const allPublic = await supabase.rpc('get_public_approved_listings');
+  // With contact details we only use the catalog to resolve a legacy slug.
+  const loadCatalog = () => supabase.rpc('get_public_approved_listings');
+  const projected = withContact ? await loadCatalog().select('id,slug') : null;
+  const allPublic = projected && !projected.error ? projected : await loadCatalog();
   if (!allPublic.error && allPublic.data?.length) {
     const idPrefix = listingId?.replace(/-/g, '') ?? '';
-    const found = (allPublic.data as PublicListingDetailRow[]).find((row) => {
+    const found = (allPublic.data as unknown as PublicListingDetailRow[]).find((row) => {
       const rowSlug = String(row.slug ?? '').toLowerCase();
       const rowId = String(row.id ?? '').toLowerCase();
       const rowIdCompact = rowId.replace(/-/g, '');
