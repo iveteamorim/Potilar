@@ -16,7 +16,10 @@ export async function enrichFeaturedListingRows<T extends ListingFeaturedRow>(su
 
   await Promise.all(
     ids.map(async (id) => {
-      const result = await supabase.rpc('get_public_approved_listing_by_id', { listing_id: id });
+      const load = () => supabase.rpc('get_public_approved_listing_by_id', { listing_id: id });
+      const projected = await load().select('id,featured_plan,featured_payment_status,featured_starts_at,featured_expires_at');
+      // Older RPCs may not expose all four fields.
+      const result = projected.error ? await load() : projected;
       const row = result.data?.[0] as ListingFeaturedRow | undefined;
       if (row?.id) {
         featuredById.set(id, row);
