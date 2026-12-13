@@ -1,3 +1,4 @@
+import { readAdminReturnSession } from '@/lib/adminReturnSession';
 import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -74,7 +75,7 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
 export default async function ImportarPage({
   searchParams
 }: {
-  searchParams?: { available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string };
+  searchParams?: { repaired?: string; unchanged?: string; available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string };
 }) {
   const supabase = createClient();
   const {
@@ -176,6 +177,11 @@ export default async function ImportarPage({
           </div>
 
           <div className="space-y-4 px-6 pb-6 lg:px-8 lg:pb-8">
+            {searchParams?.repaired && (
+              <p role="status" className="rounded-xl border p-4">
+                Anúncios recuperados: {searchParams.repaired}. Sem alteração: {searchParams.unchanged}.
+              </p>
+            )}
             {searchParams?.success && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
                 {searchParams.success} anuncios importados por {searchParams.source === 'xml' ? 'XML' : searchParams.source === 'portal' ? 'portal' : 'planilha'} e enviados para revisao.
@@ -289,7 +295,7 @@ export default async function ImportarPage({
               </div>
             </div>
 
-            <SpreadsheetImportForm slots={importableSlots} action={importListingsFromCsv} />
+            <SpreadsheetImportForm canRepair={!!readAdminReturnSession()} slots={importableSlots} action={importListingsFromCsv} />
           </section>
         </section>
 

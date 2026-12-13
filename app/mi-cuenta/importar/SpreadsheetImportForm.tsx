@@ -21,10 +21,12 @@ type ImportListingsAction = typeof importListingsFromCsv;
 
 export function SpreadsheetImportForm({
   action,
+  canRepair,
   slots,
   disabled = false
 }: {
   action: ImportListingsAction;
+  canRepair: boolean;
   slots: number;
   disabled?: boolean;
 }) {
@@ -88,7 +90,7 @@ export function SpreadsheetImportForm({
         </div>}
       </div>
 
-      <div className="flex lg:h-full lg:items-end">
+      <div className="flex flex-col justify-end gap-3">
         <button
           type="submit"
           disabled={disabled || !count || !!preview.error}
@@ -97,6 +99,15 @@ export function SpreadsheetImportForm({
           <Upload className="h-4 w-4" />
           {count && !preview.error ? `Importar ${count}`.trim() : 'Importar planilha'}
         </button>
+        {canRepair && (
+          <div className="text-xs text-slate-600 dark:text-slate-300">
+            <button type="submit" name="mode" value="repair" disabled={!hasRows || !!preview.error || disabled}
+              className="mb-2 w-full rounded-xl border p-3 font-semibold disabled:opacity-50">
+              Recuperar importação
+            </button>
+            Admin · Restaura fotos, descrição e operação apenas em anúncios pendentes sem fotos com descrição cortada na primeira vírgula. Não cria anúncios nem usa vagas.
+          </div>
+        )}
       </div>
     </form>
   );

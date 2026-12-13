@@ -1,5 +1,6 @@
 'use server';
 
+import { readAdminReturnSession } from '@/lib/adminReturnSession';
 import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -190,6 +191,29 @@ export async function importListingsFromCsv(formData: FormData) {
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=empty');
+  }
+
+  if (formData.get('mode') === 'repair') {
+    if (!readAdminReturnSession()) redirect('/mi-cuenta/importar?error=professional');
+    let repaired = 0;
+    for (const row of rows) {
+      // Only repair the exact signature of the old split-on-comma bug.
+      const prefix = row.description.split(',')[0].trim();
+      if (!prefix || prefix === row.description || !row.images.length) continue;
+      const match = {
+        owner_id: user.id, status: 'pending', transaction: 'Aluguel', title: row.title,
+        location: row.city, price: row.price, property_type: row.propertyType, description: prefix
+      };
+      const { data: target, error } = await supabase.from('listings').select('id')
+        .match(match).eq('images', '{}').is('price_period', null).limit(2);
+      if (error || target?.length !== 1) continue;
+      const { data: updated } = await supabase.from('listings')
+        .update({ description: row.description, images: row.images, transaction: row.transaction })
+        .eq('id', target[0].id).match(match).eq('images', '{}').is('price_period', null).select('id');
+      if (updated?.length === 1) repaired++;
+    }
+    revalidatePath('/mi-cuenta');
+    redirect(`/mi-cuenta/importar?repaired=${repaired}&unchanged=${rows.length - repaired}`);
   }
 
   const result = await insertImportedRows(rows);
