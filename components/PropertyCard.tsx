@@ -134,12 +134,14 @@ export default function PropertyCard({
   property,
   variant = 'grid',
   panelPreview = false,
+  panelStatus,
   panelActions
 }: {
   property: Property;
   variant?: 'grid' | 'horizontal' | 'compact';
   /** Vista interna do painel do anunciante: sem favorito nem contacto publico. */
   panelPreview?: boolean;
+  panelStatus?: string;
   panelActions?: ReactNode;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
@@ -202,11 +204,11 @@ export default function PropertyCard({
   const isPanelCard = panelPreview && isHorizontal;
   const isPublicHorizontal = isHorizontal && !panelPreview;
   const cardShellClassName = isHorizontal
-    ? `${cardClassName} md:grid ${isPanelCard ? 'md:h-[19rem] md:grid-cols-[minmax(260px,36%)_1fr]' : 'md:grid-cols-[minmax(200px,29%)_minmax(0,1fr)]'} md:items-stretch`
+    ? `${cardClassName} md:grid ${isPanelCard ? '!h-auto !overflow-visible !transform-none !shadow-sm p-1.5 [&:has(details[open])]:z-20 md:grid-cols-[minmax(0,32%)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(200px,29%)_minmax(0,1fr)]'} md:items-stretch`
     : cardClassName;
   const imageClassName = isHorizontal
     ? isPanelCard
-      ? 'relative h-56 w-full overflow-hidden md:col-start-1 md:h-full'
+      ? 'relative h-48 w-full overflow-hidden rounded-lg bg-sand-50 md:col-start-1 md:h-full md:min-h-[12rem] dark:bg-slate-950'
       : 'relative h-48 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[17rem] md:rounded-r-xl'
     : isCompact
       ? 'relative aspect-[8/5] w-full shrink-0 overflow-hidden'
@@ -218,28 +220,28 @@ export default function PropertyCard({
       : 'h-10 w-10 shadow-md';
   const listingIdForChat = property.id.startsWith('user-') ? property.id.replace(/^user-/, '') : property.id;
   const bodyPaddingClassName = isPanelCard
-    ? 'gap-3 p-5 md:p-6'
+    ? 'min-w-0 gap-2 p-3 md:px-4'
     : isHorizontal
       ? 'gap-2.5 px-4 pb-5 pt-2 md:px-6 md:pt-3'
     : isCompact
       ? 'gap-1.5 p-3'
       : 'gap-3 p-5';
   const titleClassName = isPanelCard
-    ? 'text-xl md:text-2xl'
+    ? 'text-lg md:text-xl'
     : isHorizontal
       ? 'text-xl md:text-2xl'
     : isCompact
       ? 'text-base'
       : 'text-xl';
   const priceClassName = isPanelCard
-    ? 'text-2xl md:text-3xl'
+    ? 'text-xl md:text-2xl'
     : isHorizontal
       ? 'text-2xl md:text-3xl'
       : isCompact
         ? 'text-[1.15rem]'
         : 'text-[1.7rem]';
   const specsClassName = isPanelCard
-    ? 'mt-3 gap-x-5 gap-y-2 text-sm'
+    ? 'gap-x-3 gap-y-1 text-xs'
     : isHorizontal
     ? 'mt-2 gap-x-4 gap-y-1 text-sm'
     : isCompact
@@ -247,7 +249,7 @@ export default function PropertyCard({
       : 'mt-3 gap-x-5 gap-y-2 text-sm';
   const tagsClassName = isHorizontal ? 'mt-1.5' : isCompact ? 'mt-2' : 'mt-3';
   const priceSectionClassName = isPanelCard
-    ? 'mt-auto border-t border-sand-100 pt-4 dark:border-slate-800'
+    ? 'flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-sand-100 pt-2 dark:border-slate-800'
     : isHorizontal
     ? 'mt-0 border-t border-sand-100 pt-2.5 dark:border-slate-800'
     : isCompact
@@ -372,7 +374,7 @@ export default function PropertyCard({
 
   const imageBlock = (
     <div className={imageClassName}>
-        <Image src="/og-home.svg" alt="" fill className="object-cover" />
+        {(!isPanelCard || !image) && <Image src="/og-home.svg" alt="" fill className="object-cover" />}
         {image && (
           <Image
             key={directImages.has(image) ? `direct:${image}` : image}
@@ -385,7 +387,7 @@ export default function PropertyCard({
               event.currentTarget.style.opacity = '0';
               handleImageError(image);
             }}
-            className={`object-cover transition duration-500 group-hover:scale-105 ${loadedImage === image ? 'opacity-100' : 'opacity-0'}`}
+            className={`${isPanelCard ? "object-contain" : "object-cover group-hover:scale-105"} transition duration-500 ${loadedImage === image ? 'opacity-100' : 'opacity-0'}`}
           />
         )}
         {!panelPreview && (
@@ -398,7 +400,7 @@ export default function PropertyCard({
             />
           </div>
         )}
-        <div className={`absolute left-3 top-3 flex flex-wrap items-center ${isCompact ? 'gap-1 pr-10' : 'gap-1.5 pr-12'}`}>
+        {!isPanelCard && <div className={`absolute left-3 top-3 flex flex-wrap items-center ${isCompact ? 'gap-1 pr-10' : 'gap-1.5 pr-12'}`}>
           {showDestaquePresentation && (
             <span className={featuredBadgeClassName}>
               {featuredLabel}
@@ -410,8 +412,8 @@ export default function PropertyCard({
           <span className={`bg-white/95 font-bold text-slate-800 ${isPublicHorizontal ? 'rounded-lg px-3 py-1.5 text-sm' : isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}>
             {property.propertyType}
           </span>
-        </div>
-        {image && (
+        </div>}
+        {image && (!isPanelCard || images.length > 1) && (
           <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-2 py-0.5 text-[11px] font-semibold text-white">
             <Camera className="h-3 w-3" aria-hidden="true" />
             {currentImageIndex + 1}/{images.length}
@@ -447,6 +449,11 @@ export default function PropertyCard({
   const detailsBlock = (
     <>
         <div>
+          {isPanelCard && <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-300">
+            {panelStatus && <span className="rounded-full bg-ocean-50 px-2.5 py-1 text-ocean-800 dark:bg-ocean-950 dark:text-ocean-100">{panelStatus}</span>}
+            <span>{property.transaction === 'Compra' ? 'Venda' : property.transaction} · {property.propertyType}</span>
+            {showDestaquePresentation && <span className={featuredBadgeClassName}>{featuredLabel}</span>}
+          </div>}
           <h3 className={`${titleClassName} line-clamp-2 font-semibold leading-snug text-ocean-700 dark:text-ocean-200`}>
             {cardTitle}
           </h3>
@@ -455,8 +462,9 @@ export default function PropertyCard({
           >
             <MapPin className={`${isHorizontal ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0`} />
             {property.location}, RN
+            {isPanelCard && dateLabel && <span>· {dateLabel}</span>}
           </p>
-          {dateLabel && (
+          {!isPanelCard && dateLabel && (
             <p className={`${isHorizontal || isCompact ? 'mt-0.5' : 'mt-1'} text-[11px] font-medium text-slate-400 dark:text-slate-500`}>
               {dateLabel}
             </p>
@@ -551,7 +559,7 @@ export default function PropertyCard({
           </Link>
         )}
         {contactActions}
-        {panelActions ? <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-3">{panelActions}</div> : null}
+        {panelActions ? <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">{panelActions}</div> : null}
       </div>
     );
 

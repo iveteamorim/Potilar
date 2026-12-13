@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { getAdminBrokerLimit } from '@/lib/listingCapacity.server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AlertTriangle, BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pencil, Plus, Ruler, Search, Settings, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pause, Pencil, Plus, Ruler, Search, Settings, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SUPABASE_URL } from '@/lib/supabase/config';
@@ -14,9 +14,10 @@ import ProfessionalProfilePanelCard from '@/components/ProfessionalProfilePanelC
 import BrokerPotilarScoreCard from '@/components/BrokerPotilarScoreCard';
 import ListingMercadoPagoButton from '@/components/ListingMercadoPagoButton';
 import LogoutButton from '@/components/LogoutButton';
+import ListingActionMenu, { ConfirmListingDeleteButton } from '@/components/ListingActionMenu';
 import PropertyCard from '@/components/PropertyCard';
 import type { Property } from '@/data/properties';
-import { PLANS, formatPlanPrice, getFreeListingLimit, getHighlightLabel, getHighlightPrice } from '@/lib/plans';
+import { PLANS, formatPlanPrice, getFreeListingLimit, getHighlightPrice } from '@/lib/plans';
 import { SEARCH_ALERTS_ENABLED } from '@/lib/config';
 import { getListingHref } from '@/lib/listingUrls';
 import { getPaymentCode } from '@/lib/pix';
@@ -670,8 +671,8 @@ export default async function MinhaContaPage({
               {claimedPortfolioLink}
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                 <div>
-                  <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Anúncios da conta</h3>
-                  <p className="mt-1 text-sm text-slate-500">{pendingBroker ? 'Revise e edite os rascunhos da sua carteira.' : 'Prévia interna da carteira publicada.'}</p>
+                  <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Meus anúncios</h3>
+                  <p className="mt-1 text-sm text-slate-500">{pendingBroker ? 'Revise e edite os rascunhos da sua carteira.' : 'Acompanhe a situação e edite seus imóveis.'}</p>
                   <p className="mt-2 text-sm font-semibold text-ocean-700">{usageLabel}</p>
                   <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     {listingSearch
@@ -686,7 +687,7 @@ export default async function MinhaContaPage({
                       name="anuncio_q"
                       defaultValue={listingSearch}
                       placeholder="Buscar por título, cidade, preço ou código"
-                      className="h-11 w-full border border-sand-200 bg-sand-50 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                      className="h-11 w-full rounded-xl border border-sand-200 bg-sand-50 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-ocean-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
                   </div>
                   <button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl bg-ocean-700 px-4 text-sm font-semibold text-white transition hover:bg-ocean-800">
@@ -708,15 +709,17 @@ export default async function MinhaContaPage({
                   const rawListing = (listings ?? []).find((listing) => listing.id === listingId);
                   const avulso = rawListing ? isAvulsoListing(rawListing) : false;
                   const isDraft = rawListing?.status === 'draft';
+                  const isPublished = rawListing?.status === 'approved' && rawListing.payment_status !== 'pix_pending';
                   return (
                   <div key={property.id} className="space-y-3">
                     <PropertyCard
                       property={property}
                       variant="horizontal"
                       panelPreview
+                      panelStatus={rawListing ? getStatusLabel(rawListing.status) : undefined}
                       panelActions={
                         <>
-                          {!isDraft && <Link
+                          {isPublished && <Link
                             href={getListingHref(property)}
                             className="inline-flex items-center rounded-xl border border-sand-200 px-4 py-2.5 text-sm font-bold text-ocean-800 transition hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:text-sand-50"
                           >
@@ -728,21 +731,35 @@ export default async function MinhaContaPage({
                           >
                             Editar
                           </Link>
-                          {!isDraft && !pendingBroker && <form action={requestListingHighlight} className="flex flex-wrap items-center gap-2">
-                            <input type="hidden" name="id" value={listingId} />
-                            {(['7_days', '15_days', '30_days'] as const).map((planId) => (
-                              <button
-                                key={planId}
-                                type="submit"
-                                name="featured_plan"
-                                value={planId}
-                                title={`${getHighlightLabel(planId)} - ${formatPlanPrice(getHighlightPrice(planId))}`}
-                                className="rounded-full bg-sun-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-sun-600"
-                              >
-                                {PLANS.highlights[planId].days} dias
-                              </button>
-                            ))}
-                          </form>}
+                          {isPublished && !pendingBroker && (
+                            <ListingActionMenu kind="highlight">
+                              <form action={requestListingHighlight} className="divide-y divide-sand-100 dark:divide-slate-800">
+                                <input type="hidden" name="id" value={listingId} />
+                                {(['7_days', '15_days', '30_days'] as const).map(planId => (
+                                  <button key={planId} type="submit" name="featured_plan" value={planId}
+                                    className="flex w-full items-baseline justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-bold text-slate-800 hover:bg-ocean-50 dark:text-slate-100 dark:hover:bg-slate-800">
+                                    <span>{PLANS.highlights[planId].days} dias</span>
+                                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{formatPlanPrice(getHighlightPrice(planId))}</span>
+                                  </button>
+                                ))}
+                              </form>
+                            </ListingActionMenu>
+                          )}
+                          <ListingActionMenu kind="more">
+                            {isPublished && (
+                              <form action={updateOwnListingStatus}>
+                                <input type="hidden" name="id" value={listingId} />
+                                <input type="hidden" name="action" value="pause" />
+                                <button type="submit" className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-ocean-50 dark:text-slate-100 dark:hover:bg-slate-800">
+                                  <Pause className="h-4 w-4" aria-hidden="true" /> Pausar anúncio
+                                </button>
+                              </form>
+                            )}
+                            <form action={deleteOwnListing}>
+                              <input type="hidden" name="id" value={listingId} />
+                              <ConfirmListingDeleteButton />
+                            </form>
+                          </ListingActionMenu>
                         </>
                       }
                     />
