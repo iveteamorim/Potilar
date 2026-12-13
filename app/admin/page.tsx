@@ -1,3 +1,5 @@
+import BulkApproval from './BulkApproval';
+import { canBulkApprove } from '@/lib/bulkApproval';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -186,7 +188,7 @@ function formatDocument(value?: string | null, role?: string | null) {
 export default async function AdminPage({
   searchParams
 }: {
-  searchParams?: { error?: string; success?: string; filtro?: string; q?: string };
+  searchParams?: { error?: string; success?: string; published?: string; skipped?: string; filtro?: string; q?: string };
 }) {
   const supabase = createClient();
   const {
@@ -209,6 +211,7 @@ export default async function AdminPage({
     );
   }
 
+  const snapshot = new Date().toISOString();
   let listings: NonNullable<Awaited<ReturnType<typeof queryAdminListings>>['data']> | null = null;
 
   try {
@@ -343,13 +346,15 @@ export default async function AdminPage({
 
     return (
       listingCode.includes(searchQuery) ||
-      listingIdCompact.includes(normalizedSearchCode) ||
+      (/^(?:pot-?)?[0-9a-f-]+$/.test(searchQuery) && normalizedSearchCode.length > 0 && listingIdCompact.includes(normalizedSearchCode)) ||
       (searchDigits.length >= 3 && documentDigits.includes(searchDigits)) ||
       creci.includes(searchQuery) ||
       String(listing.title).toLowerCase().includes(searchQuery)
     );
   });
 
+  const pending = filteredListings.filter(row => row.status === 'pending');
+  const eligibleIds = pending.filter(canBulkApprove).map(row => row.id);
   const orderedListings = [...filteredListings].sort((a, b) => {
     const order = { pending: 0, approved: 1, paused: 2, rejected: 3 } as Record<string, number>;
     return (order[a.status] ?? 99) - (order[b.status] ?? 99);
@@ -411,6 +416,12 @@ export default async function AdminPage({
           </div>
         )}
 
+        {searchParams?.published !== undefined && (
+          <p role="status" className="rounded-2xl border border-sand-200 p-4 text-sm font-semibold">
+            Anúncios publicados: {Number(searchParams.published) || 0}.
+            {Number(searchParams.skipped) > 0 && ' Não publicados: ' + Number(searchParams.skipped) + '. Confira os pendentes antes de tentar novamente.'}
+          </p>
+        )}
         {searchParams?.success && (
           <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">
             Status atualizado com sucesso.
@@ -477,6 +488,10 @@ export default async function AdminPage({
         )}
 
         <div className="grid gap-3">
+          {pending.length > 0 && (!searchParams?.filtro || searchParams.filtro === 'pending') && (
+            <BulkApproval ids={eligibleIds} skipped={pending.length - eligibleIds.length} snapshot={snapshot}
+              query={searchParams?.q?.trim() ?? ''} filter={searchParams?.filtro ?? ''} />
+          )}
           {orderedListings.map((listing) => (
             <details key={listing.id} className="group overflow-hidden rounded-xl border border-sand-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <summary className="grid cursor-pointer list-none gap-3 p-3 sm:grid-cols-[72px_1fr_auto] sm:items-center [&::-webkit-details-marker]:hidden">

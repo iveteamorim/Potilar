@@ -1,5 +1,6 @@
 'use server';
 
+import { approvalGroups } from '@/lib/bulkApproval';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -33,6 +34,44 @@ function addDays(date: Date, days: number) {
 
 function getListingDurationDays(transaction?: string | null) {
   return transaction === 'Temporada' ? PLANS.listing.seasonalDurationDays : PLANS.listing.standardDurationDays;
+}
+
+export async function approvePendingListings(formData: FormData) {
+  const supabase = await ensureAdmin();
+  const ids = [...new Set(String(formData.get('ids') ?? '').split(','))];
+  const snapshot = new Date(String(formData.get('snapshot') ?? ''));
+  const now = new Date();
+  if (formData.get('confirmed') !== 'yes' || !Number.isFinite(snapshot.getTime()) || ids.some(id => !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
+    redirect('/admin?error=Lista+inválida');
+  }
+  const timestamp = now.toISOString();
+  let published = 0;
+  // Bound URL size and recheck eligibility atomically when writing each group.
+  for (let start = 0; start < ids.length; start += 80) {
+    const { data, error } = await supabase.from('listings')
+      .select('id,status,is_paid,payment_status,listing_expires_at,transaction')
+      .in('id', ids.slice(start, start + 80)).eq('status', 'pending');
+    if (error || !data) break;
+    for (const group of approvalGroups(data, now)) {
+      const expiry = addDays(now, getListingDurationDays(group.transaction)).toISOString();
+      let update = supabase.from('listings').update({
+        status: 'approved', updated_at: timestamp,
+        ...(group.renew ? { listing_expires_at: expiry } : {})
+      }).in('id', group.ids).eq('status', 'pending').eq('transaction', group.transaction)
+        .lte('updated_at', snapshot.toISOString());
+      update = group.confirmed ? update.eq('payment_status', 'confirmed')
+        : update.eq('is_paid', false).eq('payment_status', 'not_required');
+      update = group.renew ? update.or('listing_expires_at.is.null,listing_expires_at.lte.' + timestamp)
+        : update.gt('listing_expires_at', timestamp);
+      const result = await update.select('id');
+      if (!result.error) published += result.data.length;
+    }
+  }
+  for (const path of ['/admin', '/imoveis', '/']) revalidatePath(path);
+  const params = new URLSearchParams({ published: String(published), skipped: String(ids.length - published) });
+  if (formData.get('filtro') === 'pending') params.set('filtro', 'pending');
+  if (formData.get('q')) params.set('q', String(formData.get('q')));
+  redirect('/admin?' + params.toString());
 }
 
 export async function updateListingStatus(formData: FormData) {

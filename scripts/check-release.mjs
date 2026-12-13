@@ -30,6 +30,8 @@ for (const file of ['app/imoveis/[slug]/page.tsx', 'components/PropertyCard.tsx'
   check(file, 'whatsappHrefFor(whatsappSource, whatsappMessage)', 'const whatsappMessage =', '${displayTitle}', '${detailUrl}');
 }
 
+check('app/admin/page.tsx', '<BulkApproval ids={eligibleIds}');
+check('app/admin/actions.ts', 'approvePendingListings', ".lte('updated_at', snapshot.toISOString())");
 if (process.argv.includes('--compiled')) {
   const paths = JSON.parse(readFileSync('.next/server/app-paths-manifest.json', 'utf8'));
   for (const path of routes) assert.ok(paths[path], 'Missing compiled route ' + path);
