@@ -13,7 +13,7 @@ type Props = {
 
 export default function MobilePropertyMapToggle({ items, height = '360px', closedLabel, openLabel }: Props) {
   return (
-    <MobileMapToggle count={items.length} closedLabel={closedLabel} openLabel={openLabel}>
+    <MobileMapToggle closedLabel={closedLabel} openLabel={openLabel}>
       <PropertyMap items={items} height={height} mapActive />
     </MobileMapToggle>
   );
