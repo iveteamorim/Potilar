@@ -1,3 +1,4 @@
+import { whatsappHrefFor } from '../lib/contactPhone.ts';
 import { readFileSync } from 'node:fs';
 ﻿import assert from 'node:assert/strict';
 import { parseSpreadsheet } from '../lib/listingSpreadsheet.ts';
@@ -40,3 +41,10 @@ for (const id of ['xml', 'planilha', 'portal']) assert.ok(importer.includes("id:
 assert.match(importer, /aria-current={method === id/);
 assert.match(importer, /<SpreadsheetImportForm[^>]*slots={importableSlots}/);
 assert.match(accountPage(''), /adminBrokerLimit: await getAdminBrokerLimit/);
+
+for (const input of ['(84) 91234-5678', '+55 84 91234-5678', '5584912345678']) {
+  assert.equal(whatsappHrefFor(input, 'Olá!'), 'https://wa.me/5584912345678?text=Ol%C3%A1!');
+}
+assert.equal(whatsappHrefFor('55 91234-5678', ''), 'https://wa.me/5555912345678?text=');
+assert.equal(whatsappHrefFor('+34 612345678', ''), 'https://wa.me/34612345678?text=');
+assert.equal(whatsappHrefFor('', ''), null);

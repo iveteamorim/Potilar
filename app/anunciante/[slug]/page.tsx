@@ -1,3 +1,4 @@
+import { whatsappHrefFor } from '@/lib/contactPhone';
 import { slugify } from '@/lib/slugify';
 import { getProfileListings, getPublicProfileBanner } from '@/lib/publicProfileListings.server';
 import type { Metadata } from 'next';
@@ -179,9 +180,7 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
   const profileLocation = getProfileLocation(listings);
   const creciLabel = profile.creci?.trim() ? formatCreciLabel(profile.creci) : null;
   const phone = profile.phone?.replace(/\D/g, '');
-  const whatsappHref = phone
-    ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Ola, vi seu perfil na Potilar e quero falar sobre imoveis.`)}`
-    : null;
+  const whatsappHref = whatsappHrefFor(profile.phone, 'Olá, vi seu perfil na PotiLar e gostaria de conversar sobre imóveis.');
   const heroImage = getPublicProfileBanner(profile.banner_image_url, listings);
   const profileImage = getProfileImage(profile);
   const selectedType = normalizeSearchValue(searchParams?.tipo) || 'todos';

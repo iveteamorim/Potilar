@@ -1,5 +1,6 @@
 'use client';
 
+import { whatsappHrefFor } from '@/lib/contactPhone';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -183,15 +184,11 @@ export default function PropertyCard({
     property.contactWhatsapp || (contactMethods.includes('whatsapp') ? property.contactPhone : undefined);
   const phoneSource =
     property.contactPhone || (contactMethods.includes('phone') ? property.contactWhatsapp : undefined);
-  const whatsappNumber = cleanPhone(whatsappSource);
   const phoneNumber = cleanPhone(phoneSource);
   const emailAddress = property.contactEmail?.trim();
   const detailUrl = `${BASE_URL}${getListingHref(property)}`;
-  const whatsappMessage = `Ola, vi este imovel na PotiLar e tenho interesse: ${displayTitle}. Ainda esta disponivel? ${detailUrl}`;
-  const whatsappHref =
-    contactMethods.includes('whatsapp') && whatsappNumber
-      ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
-      : null;
+  const whatsappMessage = `Olá, vi este imóvel na PotiLar e tenho interesse: ${displayTitle}. Ainda está disponível? ${detailUrl}`;
+  const whatsappHref = contactMethods.includes('whatsapp') ? whatsappHrefFor(whatsappSource, whatsappMessage) : null;
   const phoneHref = contactMethods.includes('phone') && phoneNumber ? `tel:+${phoneNumber}` : null;
   const emailHref =
     contactMethods.includes('email') && emailAddress

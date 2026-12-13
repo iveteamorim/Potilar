@@ -1,3 +1,4 @@
+import { whatsappHrefFor } from '@/lib/contactPhone';
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -219,7 +220,6 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
         ].filter(Boolean);
   const whatsappSource =
     property.contactWhatsapp || (contactMethods.includes('whatsapp') ? property.contactPhone : undefined);
-  const whatsappNumber = cleanPhone(whatsappSource);
   const phoneNumber = cleanPhone(contactPhone);
   const contactName = getPublicFirstName(property.contactName) || 'Anunciante';
   const advertiserDisplayName = advertiserProfile?.company_name || advertiserProfile?.full_name || contactName;
@@ -229,11 +229,8 @@ export default async function PropertyDetailPage({ params }: { params: { slug: s
   const memberSince = formatMemberSince((advertiserProfile as { created_at?: string | null } | null)?.created_at);
   const breadcrumb = getListingBreadcrumb(property);
   const detailUrl = `${BASE_URL}/imoveis/${property.slug}`;
-  const whatsappMessage = `Ola, vi este imovel na PotiLar e tenho interesse: ${displayTitle}. Ainda esta disponivel? ${detailUrl}`;
-  const whatsappHref =
-    contactMethods.includes('whatsapp') && whatsappNumber
-      ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
-      : null;
+  const whatsappMessage = `Olá, vi este imóvel na PotiLar e tenho interesse: ${displayTitle}. Ainda está disponível? ${detailUrl}`;
+  const whatsappHref = contactMethods.includes('whatsapp') ? whatsappHrefFor(whatsappSource, whatsappMessage) : null;
   const reportHref = `/contato?assunto=${encodeURIComponent(`Denunciar anúncio ${getListingCode(property.id)}`)}&url=${encodeURIComponent(detailUrl)}`;
   const locationDetails = [property.neighborhood, property.community].filter(Boolean).join(' · ');
 

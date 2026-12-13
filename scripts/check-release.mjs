@@ -25,6 +25,11 @@ check('app/mi-cuenta/actions.ts', 'creciChanged ? { creci,', 'isAdminCreatedBrok
 check('app/mi-cuenta/importar/page.tsx', 'importListingsFromCsv', 'getListingCapacitySnapshot', 'canRepair=');
 check('package.json', 'npm run test:release && npm run test:import && npm run test:capacity');
 
+check('app/anunciante/[slug]/page.tsx', 'whatsappHrefFor(profile.phone,');
+for (const file of ['app/imoveis/[slug]/page.tsx', 'components/PropertyCard.tsx']) {
+  check(file, 'whatsappHrefFor(whatsappSource, whatsappMessage)', 'const whatsappMessage =', '${displayTitle}', '${detailUrl}');
+}
+
 if (process.argv.includes('--compiled')) {
   const paths = JSON.parse(readFileSync('.next/server/app-paths-manifest.json', 'utf8'));
   for (const path of routes) assert.ok(paths[path], 'Missing compiled route ' + path);

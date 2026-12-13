@@ -54,3 +54,14 @@ export function isValidContactPhone(value: string) {
 export function normalizeContactPhone(value: string) {
   return formatContactPhoneInput(value.trim().replace(/\s+/g, ' '));
 }
+
+/** Brazilian local numbers include the DDD. Explicit international numbers keep their country code. */
+export function whatsappHrefFor(value: string | null | undefined, message: string) {
+  if (!value) return null;
+  let digits = cleanPhoneDigits(value);
+  if (!value.trim().startsWith('+') && /^[1-9]\d(?:9\d{8}|\d{8})$/.test(digits)) {
+    digits = '55' + digits;
+  }
+  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
+  return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
+}
