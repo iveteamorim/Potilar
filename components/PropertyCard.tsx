@@ -134,13 +134,15 @@ export default function PropertyCard({
   property,
   variant = 'grid',
   panelPreview = false,
+  panelHref,
   panelStatus,
   panelActions
 }: {
   property: Property;
-  variant?: 'grid' | 'horizontal' | 'compact';
+  variant?: 'public-profile' | 'grid' | 'horizontal' | 'compact';
   /** Vista interna do painel do anunciante: sem favorito nem contacto publico. */
   panelPreview?: boolean;
+  panelHref?: string;
   panelStatus?: string;
   panelActions?: ReactNode;
 }) {
@@ -199,7 +201,7 @@ export default function PropertyCard({
   const hasPotilarChat = Boolean(property.ownerId) && !panelPreview;
   const hasContactActions = !panelPreview && (hasPotilarChat || Boolean(whatsappHref || phoneHref || emailHref));
   const showAdvertiserLine = !panelPreview;
-  const isHorizontal = variant === 'horizontal';
+  const isHorizontal = variant === 'horizontal' || variant === 'public-profile';
   const isCompact = variant === 'compact';
   const isPanelCard = panelPreview && isHorizontal;
   const isPublicHorizontal = isHorizontal && !panelPreview;
@@ -390,6 +392,7 @@ export default function PropertyCard({
             className={`${isPanelCard ? "object-contain" : "object-cover group-hover:scale-105"} transition duration-500 ${loadedImage === image ? 'opacity-100' : 'opacity-0'}`}
           />
         )}
+        {panelHref && <Link href={panelHref} aria-label={"Abrir ficha: " + cardTitle} className="absolute inset-0" />}
         {!panelPreview && (
           <div className="absolute right-2 top-2 z-20">
             <FavoriteButton
@@ -551,10 +554,10 @@ export default function PropertyCard({
   if (isHorizontal) {
     const detailsColumn = (
       <div className={`flex h-full min-h-0 flex-col ${bodyPaddingClassName} md:col-start-2`}>
-        {isUserListing ? (
+        {isUserListing && !panelHref ? (
           detailsBlock
         ) : (
-          <Link href={getListingHref(property)} className="block">
+          <Link href={panelHref ?? getListingHref(property)} className="block">
             {detailsBlock}
           </Link>
         )}

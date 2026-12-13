@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 ﻿import assert from 'node:assert/strict';
 import { parseSpreadsheet } from '../lib/listingSpreadsheet.ts';
 import config from '../next.config.js';
@@ -31,3 +32,11 @@ for (const bad of [raw.replace('Venda','??'), raw.replace('Terreno;Venda','??;Ve
   assert.ok(parseSpreadsheet(bad).error);
 }
 console.log('CSV regression checks passed');
+
+// Guard against deploying the old single-page importer or a default quota again.
+const accountPage = name => readFileSync(new URL('../app/mi-cuenta/' + name + 'page.tsx', import.meta.url), 'utf8');
+const importer = accountPage('importar/');
+for (const id of ['xml', 'planilha', 'portal']) assert.ok(importer.includes("id: '" + id + "'"), id);
+assert.match(importer, /aria-current={method === id/);
+assert.match(importer, /<SpreadsheetImportForm[^>]*slots={importableSlots}/);
+assert.match(accountPage(''), /adminBrokerLimit: await getAdminBrokerLimit/);

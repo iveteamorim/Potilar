@@ -69,15 +69,16 @@ export default function MessageComposer({ mode, listingId, ownerId, conversation
           minLength={2}
           maxLength={2000}
           className="min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-sand-200 px-3.5 py-2.5 text-sm outline-none focus:border-ocean-700 dark:border-slate-700 dark:bg-slate-900 sm:min-h-12 sm:px-4 sm:py-3"
-          placeholder="Escreva sua mensagem"
+          placeholder="Digite uma mensagem..."
         />
         <button
           type="submit"
           disabled={loading || message.trim().length < 2}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ocean-700 text-white disabled:opacity-60 sm:h-12 sm:w-12"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-blue-700 px-4 font-semibold text-white hover:bg-blue-800 disabled:opacity-60 sm:h-12 sm:px-5"
           aria-label="Enviar mensagem"
         >
-          <Send className="h-5 w-5" aria-hidden="true" />
+          <Send className="h-4 w-4" aria-hidden="true" />
+          <span>Enviar</span>
         </button>
       </div>
       {status && (

@@ -64,7 +64,7 @@ export default function Header() {
   return (
     <>
     {pathname !== '/' && (
-      <div className="bg-[#07194A] text-white desktop:hidden">
+      <div className="mobile-account-bar bg-[#07194A] text-white desktop:hidden">
         <div className="flex w-full items-center justify-between gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
           <Link href="/" className="flex min-w-0 items-center" aria-label="Potilar - Imoveis no Rio Grande do Norte">
             <span className="min-w-0">

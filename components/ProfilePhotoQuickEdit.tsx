@@ -180,9 +180,9 @@ export default function ProfilePhotoQuickEdit({ publicSlug }: Props) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={uploading || !publicSlug}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-sand-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-ocean-300 hover:text-ocean-700 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:border-ocean-800 dark:hover:text-ocean-300"
+        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-sand-200 px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-ocean-300 hover:text-ocean-700 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:border-ocean-800 dark:hover:text-ocean-300"
       >
-        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        <Pencil className="h-3 w-3" aria-hidden="true" />
         {uploading ? 'Salvando...' : 'Editar foto'}
       </button>
       <input

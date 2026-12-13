@@ -29,6 +29,25 @@ export default function RouteFooter() {
     return null;
   }
 
+  if (pathname === '/mi-cuenta' || pathname.startsWith('/mi-cuenta/')) {
+    return <Footer className="hidden desktop:block" />;
+  }
+
+  if (/^\/(anunciante|vitrine|imoveis)\/[^/]+$/.test(pathname)) {
+    return (
+      <>
+        <footer className="border-t border-sand-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950 desktop:hidden">
+          <nav aria-label="Rodapé" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-semibold text-ocean-800 dark:text-ocean-200">
+            <Link href="/contato">Contato</Link>
+            <Link href="/termos-de-uso">Termos</Link>
+            <Link href="/privacidade">Privacidade</Link>
+          </nav>
+        </footer>
+        <Footer className="hidden desktop:block" />
+      </>
+    );
+  }
+
   if (pathname === '/login') {
     return (
       <footer className="border-t border-transparent bg-[#EAF3FF] px-4 py-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 desktop:border-sand-200 desktop:bg-white/70">
@@ -46,7 +65,12 @@ export default function RouteFooter() {
   }
 
   if (pathname === '/imobiliarias' || pathname === '/planos' || pathname === '/contato' || pathname === '/faq') {
-    return <ShortFooter />;
+    return (
+      <>
+        <Footer className="desktop:hidden" />
+        <div className="hidden desktop:block"><ShortFooter /></div>
+      </>
+    );
   }
 
   const lightMobileFooter = pathname === '/' || pathname === '/anunciar' || pathname === '/imoveis';

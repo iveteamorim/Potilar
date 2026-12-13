@@ -37,7 +37,7 @@ export function SpreadsheetImportForm({
   const hasRows = total > 0;
 
   return (
-    <form action={action} className="mt-5 grid gap-4 lg:grid-cols-[250px_minmax(420px,680px)_180px] lg:items-end">
+    <form action={action} className="mt-5 grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)_160px] lg:items-end">
       <div className="rounded-2xl border border-dashed border-ocean-200 bg-ocean-50/60 p-4 text-sm text-ocean-900 dark:border-ocean-900 dark:bg-ocean-950/30 dark:text-ocean-100">
         <Table2 className="h-7 w-7" />
         <p className="mt-3 font-semibold">Como importar</p>

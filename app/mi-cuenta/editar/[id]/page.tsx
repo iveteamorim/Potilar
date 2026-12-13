@@ -1,3 +1,4 @@
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import ListingEditorForm from '@/components/listing-editor/ListingEditorForm';
@@ -8,9 +9,9 @@ export const metadata: Metadata = {
 };
 
 const LISTING_SELECT =
-  'id,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,location,neighborhood,community,address_extra,description,features,images,video_url,tour_url,condo_included,is_pet_friendly,is_furnished,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
+  'id,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,community,address_extra,description,features,images,video_url,tour_url,condo_included,is_pet_friendly,is_furnished,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
 const LISTING_SELECT_FALLBACK =
-  'id,title,property_type,transaction,price,bedrooms,bathrooms,parking,location,neighborhood,community,address_extra,description,features,images,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
+  'id,title,property_type,transaction,price,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,community,address_extra,description,features,images,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
 
 export default async function EditOwnerListingPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -57,7 +58,9 @@ export default async function EditOwnerListingPage({ params }: { params: { id: s
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Minha conta</p>
           <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">Editar anúncio</h1>
         </div>
-        <ListingEditorForm listing={data} backHref="/mi-cuenta" />
+        <ListingEditorForm listing={isPortfolioManagerEmail(data.contact_email)
+          ? { ...data, contact_email: null, contact_methods: data.contact_methods?.filter((method: string) => method !== 'email') }
+          : data} backHref="/mi-cuenta?secao=anuncios#anuncios" />
       </div>
     </main>
   );

@@ -114,11 +114,11 @@ export default function RootLayout({
         />
         <ThemeProvider>
           <Header />
+          <AdminReturnBanner />
           <div className="flex flex-1 flex-col">
             {children}
           </div>
           <RouteFooter />
-          <AdminReturnBanner />
           <Analytics />
           <PwaRegister />
         </ThemeProvider>

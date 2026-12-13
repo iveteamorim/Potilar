@@ -8,10 +8,8 @@ import { slugify } from '@/lib/slugify';
 
 type Props = {
   fullName: string;
-  email: string;
+  email?: string;
   phone: string;
-  companyName: string;
-  bio: string;
   publicSlug: string;
   accountType: string;
   userId: string;
@@ -28,8 +26,6 @@ export default function ProfileEditorForm({
   fullName,
   email,
   phone,
-  companyName,
-  bio,
   publicSlug,
   accountType,
   userId,
@@ -39,14 +35,12 @@ export default function ProfileEditorForm({
   const isProfessional = accountType === 'corretor' || accountType === 'imobiliaria';
 
   const [name, setName] = useState(fullName);
-  const [accountEmail, setAccountEmail] = useState(email);
+  const [accountEmail, setAccountEmail] = useState(email ?? '');
   const [accountPhone, setAccountPhone] = useState(phone ? formatContactPhoneInput(phone) : '');
   const [accountStatus, setAccountStatus] = useState('');
   const [accountLoading, setAccountLoading] = useState(false);
 
   const [slug, setSlug] = useState(publicSlug || buildPublicProfileSlug(fullName, userId));
-  const [company, setCompany] = useState(companyName);
-  const [about, setAbout] = useState(bio);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -60,7 +54,7 @@ export default function ProfileEditorForm({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         full_name: name,
-        email: accountEmail,
+        ...(email === undefined ? {} : { email: accountEmail }),
         phone: accountPhone
       })
     });
@@ -99,9 +93,7 @@ export default function ProfileEditorForm({
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        public_slug: normalizedSlug,
-        company_name: company.trim() || null,
-        bio: about.trim() || null
+        public_slug: normalizedSlug
       })
     });
 
@@ -113,12 +105,12 @@ export default function ProfileEditorForm({
       return;
     }
 
-    setStatus('Perfil publico atualizado.');
+    setStatus('Endereço público atualizado.');
     router.refresh();
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <div className="glass-card space-y-5 p-6">
         <form onSubmit={handleAccountSubmit} className="space-y-5">
           <div>
@@ -147,6 +139,7 @@ export default function ProfileEditorForm({
               />
             </div>
 
+            {email !== undefined && (
             <div>
               <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Email</label>
               <input
@@ -156,6 +149,7 @@ export default function ProfileEditorForm({
                 className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
+            )}
 
             <div>
               <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Telefone</label>
@@ -178,55 +172,23 @@ export default function ProfileEditorForm({
         {professionalFields}
       </div>
 
-      <section className="glass-card p-6">
-        <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Perfil publico</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {isProfessional
-            ? 'Configure como clientes veem sua pagina publica Potilar.'
-            : 'Disponivel para contas de corretor ou imobiliaria.'}
-        </p>
-      </section>
-
       {isProfessional && (
-        <form onSubmit={handlePublicSubmit} className="glass-card space-y-4 p-6 lg:col-span-2">
+        <form onSubmit={handlePublicSubmit} className="glass-card space-y-4 p-6">
           <div>
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Endereco publico</label>
-            <div className="mt-2 flex items-center gap-2 text-sm text-slate-500">
+            <div className="mt-2 flex min-w-0 flex-col gap-2 text-sm text-slate-500 sm:flex-row sm:items-center">
               <span>potilar.com.br{getPublicProfilePath('')}</span>
               <input
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
-                className="flex-1 rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="w-full min-w-0 flex-1 rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              {accountType === 'imobiliaria' ? 'Nome da imobiliaria' : 'Nome profissional'}
-            </label>
-            <input
-              value={company}
-              onChange={(event) => setCompany(event.target.value)}
-              placeholder={fullName}
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Sobre voce</label>
-            <textarea
-              rows={4}
-              value={about}
-              onChange={(event) => setAbout(event.target.value)}
-              placeholder="Conte em poucas linhas como voce atua no RN."
-              className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-            />
-          </div>
-
           {status && <p className="text-sm font-semibold text-ocean-700">{status}</p>}
           <button type="submit" disabled={loading} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-            {loading ? 'Salvando...' : 'Salvar perfil publico'}
+            {loading ? 'Salvando...' : 'Salvar endereço público'}
           </button>
         </form>
       )}
