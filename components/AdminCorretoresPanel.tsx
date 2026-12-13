@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormStatus } from 'react-dom';
-import { createPendingCorretores, grantCorretorAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
+import { restoreBrokerType, type AdminAccountType, createPendingCorretores, grantCorretorAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
 
 export type AdminCorretorItem = {
   id: string;
+  accountType: string | null;
+  canRestore: boolean;
   fullName: string;
   creci: string | null;
   phone: string | null;
@@ -44,6 +46,7 @@ function accessText(item: CreatedCorretorAccess) {
 
 export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorretorItem[] }) {
   const router = useRouter();
+  const [accountType, setAccountType] = useState<AdminAccountType>('corretor');
   const [lines, setLines] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState('');
@@ -57,11 +60,11 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
     setStatus('');
 
     try {
-      const result = await createPendingCorretores(lines);
+      const result = await createPendingCorretores(lines, accountType);
       setStatus(
         result.skipped.length
           ? `${result.created} cadastrado(s). ${result.skipped.join(' ')}`
-          : `${result.created} corretor(es) cadastrado(s) sem acesso.`
+          : `${result.created} conta(s) cadastrada(s) sem acesso.`
       );
       if (result.created > 0) setLines('');
       router.refresh();
@@ -138,14 +141,22 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
     <div className="space-y-6">
       <form onSubmit={addBrokers} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <h2 className="text-lg font-semibold text-slate-950 dark:text-white">Cadastrar sem e-mail</h2>
+        <label className="mt-4 block text-sm font-semibold">Tipo de conta
+          <select className="mt-1 block w-full rounded-xl border p-3 dark:bg-slate-900" value={accountType}
+            disabled={busy === 'add'} onChange={event => setAccountType(event.target.value as AdminAccountType)}>
+            <option value="corretor">Corretor</option>
+            <option value="imobiliaria">Imobiliária</option>
+            <option value="particular">Particular</option>
+          </select>
+        </label>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Um nome por linha já cria a conta. CRECI e telefone são opcionais. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
+          Um nome por linha. Campos opcionais na ordem indicada abaixo.
         </p>
         <textarea
           value={lines}
           onChange={(event) => setLines(event.target.value)}
           rows={8}
-          placeholder={'Victor\nMaria Silva | 12345-F | 84999990000'}
+          placeholder={accountType === 'particular' ? 'Nome | | Telefone | CPF' : accountType === 'imobiliaria' ? 'Razão social | CRECI | Telefone | CNPJ' : 'Nome | CRECI | Telefone | CPF'}
           className="mt-4 w-full rounded-2xl border border-sand-200 px-4 py-3 text-sm outline-none focus:border-ocean-700 dark:border-slate-700 dark:bg-slate-900"
         />
         <button
@@ -153,7 +164,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
           disabled={busy === 'add' || lines.trim().length < 2}
           className="mt-4 h-11 rounded-2xl bg-ocean-700 px-5 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy === 'add' ? 'Salvando...' : 'Cadastrar corretores'}
+          {busy === 'add' ? 'Salvando...' : 'Cadastrar contas'}
         </button>
       </form>
 
@@ -212,20 +223,36 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
         </div>
 
         {brokers.length === 0 && (
-          <p className="mt-4 text-sm text-slate-500">Nenhum corretor cadastrado por aqui ainda.</p>
+          <p className="mt-4 text-sm text-slate-500">Nenhuma conta cadastrada por aqui ainda.</p>
         )}
 
         <div className="mt-4 space-y-3">
           {brokers.map((broker) => (
             <article key={broker.id} className="rounded-2xl border border-sand-100 px-4 py-3 dark:border-slate-800">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="grid min-w-0 gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-950 dark:text-white">{broker.fullName}</p>
+                  <p className="break-words font-semibold text-slate-950 dark:text-white">{broker.fullName}</p>
+                  <p className="text-sm font-semibold text-ocean-700">
+                    {broker.accountType === 'imobiliaria' ? 'Imobiliária' : broker.accountType === 'corretor' ? 'Corretor' : broker.accountType === 'particular' ? 'Particular' : 'Sem perfil'}
+                  </p>
+                  {broker.canRestore && <button type="button" className="text-sm font-semibold underline" disabled={!!busy}
+                    onClick={async () => {
+                      setBusy(broker.id);
+                      try {
+                        await restoreBrokerType(broker.id);
+                        setStatus('Conta de corretor restaurada.');
+                        router.refresh();
+                      } catch (error) {
+                        setStatus(error instanceof Error ? error.message : 'Erro ao restaurar conta.');
+                      } finally {
+                        setBusy('');
+                      }
+                    }}>Restaurar como corretor</button>}
                   <p className="mt-1 text-sm text-slate-500">
                     {[broker.creci ? `CRECI ${broker.creci}` : 'Sem CRECI', broker.phone ? broker.phone : 'Sem telefone'].join(' · ')}
                   </p>
                   {broker.accessGrantedAt ? (
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">
                       Acesso entregue: {broker.loginEmail}
                       {` · ${formatWhen(broker.accessGrantedAt)}`}
                     </p>
@@ -235,7 +262,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                     <p className="mt-1 text-sm font-semibold text-amber-700">Sem acesso</p>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex min-w-0 flex-wrap items-start gap-2 border-t border-sand-100 pt-3 dark:border-slate-800">
                   <form action={openCorretorPanel}>
                     <input type="hidden" name="id" value={broker.id} />
                     <OpenPanelButton />
@@ -244,7 +271,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                     type="button"
                     onClick={() => grantOne(broker)}
                     disabled={busy === broker.id || busy === 'all'}
-                    className="h-10 rounded-2xl bg-ocean-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                    className="min-h-10 rounded-2xl border border-sand-200 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200"
                   >
                     {busy === broker.id ? 'Gerando...' : broker.accessGrantedAt ? 'Nova senha' : 'Gerar acesso'}
                   </button>

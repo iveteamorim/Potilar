@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Corretores | Admin',
+  title: 'Contas | Admin',
   robots: { index: false, follow: false }
 };
 
@@ -46,6 +46,8 @@ export default async function AdminCorretoresPage({
       const text = (key: string) => (typeof metadata[key] === 'string' ? metadata[key] : null);
       return {
         id: user.id,
+        accountType: user.accountType,
+        canRestore: user.accountType === 'particular' && text('account_type') === 'corretor',
         fullName: text('full_name') ?? 'Corretor',
         creci: text('creci'),
         phone: text('phone'),
@@ -63,9 +65,9 @@ export default async function AdminCorretoresPage({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Admin</p>
-            <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">Corretores</h1>
+            <h1 className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">Contas de anunciantes</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-              Cadastre quantos precisar só com o nome. CPF e CRECI podem entrar depois. As contas que já existem não são alteradas.
+              Escolha o tipo de conta para o lote. Os documentos podem ser informados depois.
             </p>
           </div>
           <Link href="/admin" className="inline-flex h-10 items-center rounded-2xl border border-ocean-200 px-4 text-sm font-semibold text-ocean-700">

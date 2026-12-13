@@ -45,21 +45,7 @@ async function requireAdmin() {
   return { userId: user.id, admin: createAdminClient(), supabase };
 }
 
-function isValidCpf(value: string) {
-  const digits = value.replace(/\D/g, '');
-  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
-
-  const digitAt = (length: number) => {
-    const sum = digits
-      .slice(0, length)
-      .split('')
-      .reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
-    const remainder = sum % 11;
-    return remainder < 2 ? 0 : 11 - remainder;
-  };
-
-  return digitAt(9) === Number(digits[9]) && digitAt(10) === Number(digits[10]);
-}
+export type AdminAccountType = 'corretor' | 'imobiliaria' | 'particular';
 
 function parseBrokerLine(line: string) {
   const raw = line.trim();
@@ -69,7 +55,7 @@ function parseBrokerLine(line: string) {
   const fullName = parts[0] ?? '';
   const creci = parts[1] || '';
   const phoneDigits = (parts[2] ?? '').replace(/\D/g, '');
-  const cpf = (parts[3] ?? '').replace(/\D/g, '');
+  const document = parts[3] || null;
 
   if (fullName.length < 2) {
     return { error: `Nome curto demais: ${raw}` };
@@ -83,7 +69,7 @@ function parseBrokerLine(line: string) {
     full_name: fullName,
     creci: creci.trim().length >= 3 ? creci.trim().slice(0, 40) : null,
     phone: phoneDigits.length >= 8 ? phoneDigits : null,
-    cpf: isValidCpf(cpf) ? cpf : ''
+    document
   };
 }
 
@@ -133,58 +119,9 @@ async function loadAdminCreatedUser(admin: ReturnType<typeof createAdminClient>,
   return data.user;
 }
 
-async function saveCorretorProfile(
-  admin: ReturnType<typeof createAdminClient>,
-  userId: string,
-  input: { login: string; fullName: string; creci: string | null; phone: string | null; cpf: string }
-) {
-  const ready = Boolean(input.creci && input.creci.length >= 3 && isValidCpf(input.cpf));
-  const base = {
-    id: userId,
-    email: input.login,
-    full_name: input.fullName,
-    public_slug: buildPublicProfileSlug(input.fullName, userId)
-  };
-
-  const saveParticular = () =>
-    admin.from('profiles').upsert({
-      ...base,
-      phone: input.phone,
-      account_type: 'particular'
-    });
-
-  const saveCorretor = (phone: string | null) =>
-    admin.from('profiles').upsert({
-      ...base,
-      phone,
-      account_type: 'corretor',
-      advertiser_document: input.cpf,
-      creci: input.creci
-    });
-
-  if (!ready) {
-    let result = await saveParticular();
-    if (result.error?.message.toLowerCase().includes('phone')) {
-      result = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
-    }
-    if (result.error) throw new Error(result.error.message);
-    return 'CPF e CRECI podem ser colocados depois.';
-  }
-
-  let result = await saveCorretor(input.phone);
-  const message = result.error?.message.toLowerCase() ?? '';
-  if (message.includes('phone') || message.includes('unique') || message.includes('duplicate')) {
-    result = await saveCorretor(null);
-  }
-  if (!result.error) return undefined;
-
-  const retry = await admin.from('profiles').upsert({ ...base, phone: null, account_type: 'particular' });
-  if (!retry.error) return 'CPF e CRECI podem ser colocados depois.';
-  throw new Error(result.error?.message ?? 'Não foi possível salvar o perfil.');
-}
-
-export async function createPendingCorretores(lines: string) {
+export async function createPendingCorretores(lines: string, accountType: AdminAccountType) {
   const { admin } = await requireAdmin();
+  if (!['corretor', 'imobiliaria', 'particular'].includes(accountType)) throw new Error('Selecione o tipo de conta.');
   const parsed = lines
     .split(/\r?\n/)
     .map(parseBrokerLine)
@@ -195,14 +132,14 @@ export async function createPendingCorretores(lines: string) {
   }
 
   if (parsed.length > MAX_LINES) {
-    throw new Error(`No máximo ${MAX_LINES} corretores por vez.`);
+    throw new Error(`No máximo ${MAX_LINES} contas por vez.`);
   }
 
   const skipped = parsed.flatMap((item) => ('error' in item ? [item.error] : []));
   const rows = parsed.flatMap((item) => ('error' in item ? [] : [item]));
 
   if (rows.length === 0) {
-    throw new Error(skipped[0] ?? 'Nenhum corretor válido.');
+    throw new Error(skipped[0] ?? 'Nenhum cadastro válido.');
   }
 
   let created = 0;
@@ -215,8 +152,8 @@ export async function createPendingCorretores(lines: string) {
       user_metadata: {
         admin_corretor: true,
         full_name: row.full_name,
-        account_type: 'corretor',
-        creci: row.creci,
+        account_type: accountType,
+        creci: accountType === 'particular' ? null : row.creci,
         phone: row.phone
       }
     });
@@ -227,14 +164,21 @@ export async function createPendingCorretores(lines: string) {
     }
 
     try {
-      const note = await saveCorretorProfile(admin, data.user.id, {
-        login,
-        fullName: row.full_name,
-        creci: row.creci,
-        phone: row.phone,
-        cpf: row.cpf
-      });
-      if (note) skipped.push(`${row.full_name}: ${note}`);
+      const profile = {
+        id: data.user.id,
+        email: login,
+        full_name: row.full_name,
+        company_name: accountType === 'imobiliaria' ? row.full_name : null,
+        public_slug: buildPublicProfileSlug(row.full_name, data.user.id),
+        account_type: accountType,
+        advertiser_document: row.document?.replace(/\D/g, '') ?? null,
+        creci: accountType === 'particular' ? null : row.creci,
+        phone: row.phone
+      };
+      const { data: saved, error: saveError } = await admin.from('profiles')
+        .upsert(profile).select('account_type').single();
+      if (saveError) throw new Error(saveError.message);
+      if (saved?.account_type !== accountType) throw new Error('Tipo de conta incorreto.');
       created += 1;
     } catch (error) {
       await admin.auth.admin.deleteUser(data.user.id);
@@ -248,7 +192,25 @@ export async function createPendingCorretores(lines: string) {
 
 export async function listAdminCreatedCorretores() {
   const { admin } = await requireAdmin();
-  return listAdminCreatedUsers(admin);
+  const users = await listAdminCreatedUsers(admin);
+  const types = new Map<string, string>();
+  for (let i = 0; i < users.length; i += 100) {
+    const { data, error } = await admin.from('profiles').select('id,account_type')
+      .in('id', users.slice(i, i + 100).map(user => user.id));
+    if (error) throw new Error(error.message);
+    for (const profile of data) types.set(profile.id, profile.account_type);
+  }
+  return users.map(user => ({ ...user, accountType: types.get(user.id) ?? null }));
+}
+
+export async function restoreBrokerType(id: string) {
+  const { admin } = await requireAdmin();
+  const user = await loadAdminCreatedUser(admin, id);
+  if (user.user_metadata.account_type !== 'corretor') throw new Error('Conta não elegível.');
+  const { error } = await admin.from('profiles').update({ account_type: 'corretor' })
+    .eq('id', id).eq('role', 'owner').eq('account_type', 'particular').select('id').single();
+  if (error) throw new Error(error.message);
+  revalidatePath('/admin/corretores');
 }
 
 export async function grantCorretorAccess(id: string): Promise<CreatedCorretorAccess> {
