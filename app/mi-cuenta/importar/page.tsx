@@ -1,3 +1,4 @@
+import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -65,6 +66,7 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
   if (error === 'portal_url') return 'Informe uma URL publica valida de um portal compativel.';
   if (error === 'portal_fetch') return 'Nao conseguimos acessar esse portal automaticamente. Alguns portais bloqueiam leitura externa; neste caso use XML ou planilha.';
   if (error === 'portal_empty') return 'O portal abriu, mas nao trouxe dados suficientes para importar com seguranca. O melhor caminho e usar XML ou planilha.';
+  if (error === 'csv') return 'Confira as colunas, os dados e o limite de 120 imóveis por vez.';
   if (error === 'empty') return 'Nao encontramos linhas validas na planilha. Verifique cabecalho, separadores e campos obrigatorios.';
   return 'Nao foi possivel importar. Revise os dados ou tente importar menos anuncios por vez.';
 }
@@ -91,6 +93,7 @@ export default async function ImportarPage({
     redirect('/mi-cuenta');
   }
 
+  const { importableSlots } = await getListingCapacitySnapshot(user.id, profile);
   const errorMessage = getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
   const portalImportNeedsFallback = searchParams?.error === 'portal_fetch' || searchParams?.error === 'portal_empty';
 
@@ -286,7 +289,7 @@ export default async function ImportarPage({
               </div>
             </div>
 
-            <SpreadsheetImportForm action={importListingsFromCsv} />
+            <SpreadsheetImportForm slots={importableSlots} action={importListingsFromCsv} />
           </section>
         </section>
 

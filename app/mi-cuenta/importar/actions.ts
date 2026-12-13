@@ -1,5 +1,6 @@
 'use server';
 
+import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -26,39 +27,6 @@ const ALLOWED_PROPERTY_TYPES = ['Casa', 'Apartamento', 'Terreno', 'Kitnet/Conjug
 const ALLOWED_TRANSACTIONS = ['Compra', 'Aluguel', 'Temporada'];
 const MAX_IMPORT_ROWS = 120;
 const USER_AGENT = 'PotilarImporter/1.0 (+https://potilar.com.br)';
-
-function parseCsvLine(line: string) {
-  const values: string[] = [];
-  let current = '';
-  let insideQuotes = false;
-
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    const next = line[index + 1];
-
-    if (char === '"' && next === '"') {
-      current += '"';
-      index += 1;
-      continue;
-    }
-
-    if (char === '"') {
-      insideQuotes = !insideQuotes;
-      continue;
-    }
-
-    if ((char === ';' || char === ',' || char === '\t') && !insideQuotes) {
-      values.push(current.trim());
-      current = '';
-      continue;
-    }
-
-    current += char;
-  }
-
-  values.push(current.trim());
-  return values;
-}
 
 function parseNumber(value: string, fallback = 0) {
   const normalized = value.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
@@ -195,54 +163,8 @@ function parseRowsFromXml(xml: string): ImportRow[] {
     .filter((row) => row.title && row.city && row.description);
 }
 
-function parseRows(csv: string): ImportRow[] {
-  const lines = csv
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const rows = lines[0]?.toLowerCase().includes('titulo') ? lines.slice(1) : lines;
-
-  return rows
-    .map((line) => {
-      const [
-        title,
-        propertyType,
-        transaction,
-        price,
-        city,
-        neighborhood,
-        bedrooms,
-        bathrooms,
-        parking,
-        areaSqm,
-        description,
-        images
-      ] = parseCsvLine(line);
-
-      return {
-        title: title?.trim(),
-        propertyType: normalizeChoice(propertyType ?? '', ALLOWED_PROPERTY_TYPES, 'Casa'),
-        transaction: normalizeChoice(transaction ?? '', ALLOWED_TRANSACTIONS, 'Aluguel'),
-        price: Math.max(0, Math.round(parseNumber(price ?? '0'))),
-        city: city?.trim(),
-        neighborhood: neighborhood?.trim() || null,
-        bedrooms: Math.max(0, Math.round(parseNumber(bedrooms ?? '0'))),
-        bathrooms: Math.max(0, Math.round(parseNumber(bathrooms ?? '0'))),
-        parking: Math.max(0, Math.round(parseNumber(parking ?? '0'))),
-        areaSqm: areaSqm ? Math.max(0, parseNumber(areaSqm)) : null,
-        description: description?.trim(),
-        images: (images ?? '')
-          .split('|')
-          .map((url) => url.trim())
-          .filter((url) => /^https?:\/\//i.test(url))
-      };
-    })
-    .filter((row) => row.title && row.city && row.description);
-}
-
 export async function importListingsFromCsv(formData: FormData) {
-  const csv = String(formData.get('csv') ?? '').trim();
+  const csv = String(formData.get('csv') ?? '');
   const supabase = createClient();
   const {
     data: { user }
@@ -262,7 +184,9 @@ export async function importListingsFromCsv(formData: FormData) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const rows = parseRows(csv).slice(0, MAX_IMPORT_ROWS);
+  const parsed = parseSpreadsheet(csv);
+  if (parsed.error) redirect('/mi-cuenta/importar?error=csv');
+  const rows = parsed.rows.map(row => row.listing);
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=empty');
