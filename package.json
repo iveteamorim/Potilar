@@ -6,13 +6,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:verified": "npm run build && node scripts/check-release.mjs --compiled",
+    "test:release": "node scripts/check-release.mjs",
     "start": "next start",
     "lint": "next lint",
     "sync:fipezap": "node scripts/sync-fipezap.mjs",
     "bulk:images": "node scripts/bulk-update-listing-images.mjs",
     "bulk:images:dry": "node scripts/bulk-update-listing-images.mjs --dry-run",
     "test:import": "node --experimental-strip-types scripts/test-listing-import.mjs",
-    "prebuild": "npm run test:import && npm run test:capacity",
+    "prebuild": "npm run test:release && npm run test:import && npm run test:capacity",
     "test:capacity": "node --experimental-strip-types scripts/test-capacity.mjs"
   },
   "dependencies": {

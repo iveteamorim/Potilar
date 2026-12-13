@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormStatus } from 'react-dom';
-import { restoreBrokerType, type AdminAccountType, createPendingCorretores, grantCorretorAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
+import { issueCorretorFirstAccess, restoreBrokerType, type AdminAccountType, createPendingCorretores, grantCorretorAccess, openCorretorPanel, removePendingCorretor, type CreatedCorretorAccess } from '@/app/admin/corretores/actions';
 
 export type AdminCorretorItem = {
   id: string;
@@ -51,6 +51,23 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState('');
   const [created, setCreated] = useState<CreatedCorretorAccess[]>([]);
+
+  const [firstAccess, setFirstAccess] = useState<{ id: string; url: string } | null>(null);
+
+  async function generateFirstAccess(id: string) {
+    setBusy(id);
+    setStatus('');
+    setFirstAccess(null);
+    try {
+      const result = await issueCorretorFirstAccess(id);
+      if (result.url) setFirstAccess({ id, url: result.url });
+      else setStatus(result.error ?? 'Não foi possível gerar o link.');
+    } catch {
+      setStatus('Não foi possível gerar o link.');
+    } finally {
+      setBusy('');
+    }
+  }
 
   const pending = brokers.filter((broker) => !broker.accessGrantedAt);
 
@@ -275,6 +292,20 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                   >
                     {busy === broker.id ? 'Gerando...' : broker.accessGrantedAt ? 'Nova senha' : 'Gerar acesso'}
                   </button>
+                  <button type="button" onClick={() => generateFirstAccess(broker.id)} disabled={Boolean(busy)}
+                    className="h-10 rounded-2xl bg-ocean-700 px-4 text-sm font-semibold text-white disabled:opacity-60">
+                    Gerar link de primeiro acesso
+                  </button>
+                  {firstAccess?.id === broker.id && (
+                    <div className="w-full space-y-2">
+                      <input aria-label="Link de primeiro acesso" readOnly value={firstAccess.url}
+                        className="w-full rounded-xl border border-sand-200 px-3 py-2 text-sm" />
+                      <button type="button" onClick={() => copyText(firstAccess.url)} className="text-sm font-semibold underline">
+                        Copiar link privado
+                      </button>
+                      <p className="text-xs">Válido por 24 horas e para um único uso.</p>
+                    </div>
+                  )}
                   {!broker.accessGrantedAt && (
                     <button
                       type="button"

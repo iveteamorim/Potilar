@@ -1,5 +1,7 @@
 'use server';
 
+import { BASE_URL } from '@/lib/config';
+import { brokerClaimHash, newBrokerToken } from '@/lib/brokerPortfolio.server';
 import { randomBytes } from 'crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -219,6 +221,29 @@ export async function restoreBrokerType(id: string) {
     .eq('id', id).eq('role', 'owner').eq('account_type', 'particular').select('id').single();
   if (error) throw new Error(error.message);
   revalidatePath('/admin/corretores');
+}
+
+export async function issueCorretorFirstAccess(id: string) {
+  const { admin } = await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'Corretor inválido.' };
+  const account = await loadAdminCreatedUser(admin, id);
+  const { data: profile } = await admin.from('profiles').select('role').eq('id', id).maybeSingle();
+  if (profile?.role !== 'owner' || !account.email || !account.email_confirmed_at) {
+    return { error: 'Conta profissional indisponível.' };
+  }
+
+  const stateHash = brokerClaimHash('broker-first-access-owner:' + id);
+  const token = newBrokerToken();
+  const attempts = admin.from('broker_claim_attempts');
+  const issued = await attempts.upsert({
+    state_hash: stateHash,
+    claim_hash: brokerClaimHash('broker-first-access:' + token),
+    email: account.email,
+    verifier: { firstAccessBrokerId: id },
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+  }, { onConflict: 'state_hash' });
+  if (issued.error) return { error: 'Não foi possível gerar o link.' };
+  return { url: BASE_URL + '/primeiro-acesso/iniciar?token=' + token };
 }
 
 export async function grantCorretorAccess(id: string): Promise<CreatedCorretorAccess> {

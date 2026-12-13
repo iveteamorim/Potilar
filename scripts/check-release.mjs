@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const routes = [
+  '/primeiro-acesso/page', '/primeiro-acesso/iniciar/route',
+  '/mi-cuenta/configurar-acesso/page', '/mi-cuenta/configurar-acesso/confirmar/page',
+  '/mi-cuenta/page', '/mi-cuenta/importar/page', '/mi-cuenta/notificacoes/page',
+  '/admin/corretores/page', '/resgatar-vitrine/page'
+];
+
+function check(file, ...required) {
+  const source = readFileSync(file, 'utf8');
+  for (const fragment of required) assert.ok(source.includes(fragment), file + ' missing ' + fragment);
+}
+
+for (const path of routes) check('app' + path + (path.endsWith('/route') ? '.ts' : '.tsx'));
+check('components/AdminCorretoresPanel.tsx', 'issueCorretorFirstAccess(id)', 'generateFirstAccess(broker.id)', 'copyText(firstAccess.url)');
+check('app/admin/corretores/actions.ts', 'account_type: accountType', 'saved?.account_type !== accountType',
+  'registerBrokerCapacity(admin, data.user.id)', '/primeiro-acesso/iniciar?token=', 'broker-first-access:');
+check('app/primeiro-acesso/actions.ts', 'broker-first-access:', 'firstAccessInProgress', "redirect('/mi-cuenta/configurar-acesso')");
+check('app/mi-cuenta/configurar-acesso/BrokerAccessForm.tsx', 'useFormState(configureBrokerAccess');
+check('app/mi-cuenta/configurar-acesso/confirmar/page.tsx', 'action={confirmBrokerAccess}');
+check('app/mi-cuenta/page.tsx', '<ProfessionalDashboard', '<MobileBrokerPanel', '?secao=anuncios', '?secao=perfil-publico');
+check('app/mi-cuenta/actions.ts', 'creciChanged ? { creci,', 'isAdminCreatedBroker(user)', 'managed ? createAdminClient() : supabase');
+check('app/mi-cuenta/importar/page.tsx', 'importListingsFromCsv', 'getListingCapacitySnapshot', 'canRepair=');
+check('package.json', 'npm run test:release && npm run test:import && npm run test:capacity');
+
+if (process.argv.includes('--compiled')) {
+  const paths = JSON.parse(readFileSync('.next/server/app-paths-manifest.json', 'utf8'));
+  for (const path of routes) assert.ok(paths[path], 'Missing compiled route ' + path);
+}
+console.log('PotiLar release checks passed');
