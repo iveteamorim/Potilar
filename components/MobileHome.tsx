@@ -2,6 +2,7 @@
 
 import { cities } from '@/data/cities';
 import { Calendar, Check, ChevronDown, Eye, Heart, Home, KeyRound, MapPin, Menu, MessageCircle, Search, ShieldCheck, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
+import { cleanSearchText } from '@/lib/searchDetails';
 import { getPhraseSearchParams } from '@/lib/phraseSearch';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -48,6 +49,7 @@ export default function MobileHome() {
       if (phrase.trim()) {
         const params = getPhraseSearchParams(phrase, transaction);
         params.set('searchMode', 'phrase');
+        params.set('searchText', cleanSearchText(phrase));
         router.push(`/imoveis?${params}`);
       }
       return;

@@ -11,6 +11,8 @@ create table if not exists public.search_events (
   )
 );
 
+alter table public.search_events add column if not exists search_details jsonb;
+
 create index if not exists search_events_created_at_idx on public.search_events(created_at desc);
 alter table public.search_events enable row level security;
 revoke all on public.search_events from public, anon, authenticated;

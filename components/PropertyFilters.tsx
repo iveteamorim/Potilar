@@ -76,6 +76,7 @@ export default function PropertyFilters() {
   function pushParams(nextFilters: Filters) {
     const params = new URLSearchParams(searchParams.toString());
     params.delete('searchMode');
+    params.delete('searchText');
     Object.entries(nextFilters).forEach(([key, value]) => {
       const trimmed = value.trim();
       if (trimmed) {

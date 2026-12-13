@@ -141,7 +141,7 @@ function buildTransactionHref(
   const params = new URLSearchParams();
 
   Object.entries(searchParams).forEach(([key, value]) => {
-    if (key === 'transaction' || key === 'page') return;
+    if (key === 'transaction' || key === 'page' || key === 'searchText' || key === 'searchMode') return;
     if (typeof value === 'string' && value) params.set(key, value);
   });
 

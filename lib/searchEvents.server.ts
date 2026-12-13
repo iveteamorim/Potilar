@@ -1,3 +1,4 @@
+import { searchDetails } from './searchDetails';
 import { headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -27,7 +28,8 @@ export async function recordSearchOutcome(
       .insert({
         mode: phrase ? 'phrase' : 'filters',
         outcome: resultCount === null ? 'error' : resultCount === 0 ? 'empty' : 'results',
-        result_count: resultCount
+        result_count: resultCount,
+        search_details: searchDetails(params)
       })
       .abortSignal(AbortSignal.timeout(1000));
     if (error) console.warn('[Potilar] Falha ao registrar busca:', error.code);

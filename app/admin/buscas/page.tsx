@@ -1,3 +1,4 @@
+import { describeSearch } from '@/lib/searchDetails';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -24,13 +25,13 @@ export default async function AdminSearchesPage() {
 
   const { data: events, error } = await supabase
     .from('search_events')
-    .select('id,created_at,mode,outcome,result_count')
+    .select('id,created_at,mode,outcome,result_count,search_details')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(100);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-8">
+    <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-8">
       <Link href="/admin" className="text-sm font-semibold text-ocean-700 dark:text-ocean-300">
         Voltar ao painel
       </Link>
@@ -46,6 +47,7 @@ export default async function AdminSearchesPage() {
             <thead className="bg-sand-50 dark:bg-slate-900">
               <tr>
                 <th scope="col" className="p-3">Data e hora</th>
+                <th scope="col" className="p-3">O que buscaram</th>
                 <th scope="col" className="p-3">Modo</th>
                 <th scope="col" className="p-3">Status</th>
                 <th scope="col" className="p-3">Imóveis</th>
@@ -55,6 +57,17 @@ export default async function AdminSearchesPage() {
               {events.map((event) => (
                 <tr key={event.id} className="border-t border-sand-100 dark:border-slate-800">
                   <td className="whitespace-nowrap p-3"><time dateTime={event.created_at}>{dateTime.format(new Date(event.created_at))}</time></td>
+                  <td className="min-w-[16rem] max-w-lg break-words p-3 [overflow-wrap:anywhere]">
+                    {event.search_details ? (
+                      <>
+                        {(event.search_details.searchText || event.search_details.q) && (
+                          <p className="font-semibold">“{event.search_details.searchText || event.search_details.q}”</p>
+                        )}
+                        <p className="text-slate-600 dark:text-slate-300">{describeSearch(event.search_details)}</p>
+                        {!Object.keys(event.search_details).length && 'Sem critérios informados'}
+                      </>
+                    ) : <span className="text-slate-500">Detalhes não registrados</span>}
+                  </td>
                   <td className="p-3">{event.mode === 'phrase' ? 'Por frase' : 'Por filtros'}</td>
                   <td className="p-3">{outcomeLabels[event.outcome as keyof typeof outcomeLabels]}</td>
                   <td className="p-3">{event.result_count ?? '—'}</td>
