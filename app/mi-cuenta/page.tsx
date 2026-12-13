@@ -557,7 +557,9 @@ export default async function MinhaContaPage({
               <AccountNotice tone="error">
                 {searchParams.profile_error === 'creci'
                   ? 'Informe o CRECI para manter a página de corretor ou imobiliária.'
-                  : `Não foi possível salvar o perfil público: ${searchParams.profile_error}`}
+                  : searchParams.profile_error === 'document'
+                    ? 'Confira o CPF ou CNPJ em Dados da conta antes de alterar o CRECI.'
+                    : 'Não foi possível salvar o perfil público. Tente novamente.'}
               </AccountNotice>
             )}
 

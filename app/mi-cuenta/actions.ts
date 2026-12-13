@@ -8,6 +8,7 @@ import { isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 import { getHighlightPrice, type FeaturedPlanId } from '@/lib/plans';
 import { applyProfessionalPlanLoss, reactivateListingWithCapacity } from '@/lib/listingCapacity.server';
 import { getAvulsoOffer, normalizeAccountType } from '@/lib/listingCapacity';
+import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { slugify } from '@/lib/slugify';
 
 function parseLanguages(value: string) {
@@ -42,31 +43,31 @@ export async function updateProfessionalProfile(formData: FormData) {
     redirect('/mi-cuenta?secao=perfil-publico&profile_error=not_professional');
   }
 
-  if ((creci || profile.creci) && creci.length < 3) {
+  const creciChanged = (profile.creci ?? '').trim() !== creci;
+  if (creciChanged && creci.length < 3) {
     redirect('/mi-cuenta?secao=perfil-publico&profile_error=creci');
   }
 
-  const creciChanged = (profile.creci ?? '') !== creci;
   const nextSlug = profile.public_slug || slugify(displayName || profile.company_name || profile.full_name || user.id);
   const updatePayload: Record<string, string | string[] | boolean | null> = {
     public_slug: nextSlug,
     company_name: displayName || null,
-    creci: creci || null,
     bio: bio || null,
     languages,
-    ...(creciChanged ? { creci_verified: false, creci_verified_at: null } : {})
+    ...(creciChanged ? { creci, creci_verified: false, creci_verified_at: null } : {})
   };
 
-  let { error } = await supabase.from('profiles').update(updatePayload).eq('id', user.id);
-
-  if (error && /languages|creci_verified|creci_verified_at|schema cache|column/i.test(error.message)) {
-    const { languages: _languages, creci_verified: _verified, creci_verified_at: _verifiedAt, ...fallbackPayload } = updatePayload;
-    const fallback = await supabase.from('profiles').update(fallbackPayload).eq('id', user.id);
-    error = fallback.error;
-  }
-
-  if (error) {
-    redirect(`/mi-cuenta?secao=perfil-publico&profile_error=${encodeURIComponent(error.message)}`);
+  // Only a managed professional changing CRECI needs the pending-document exception.
+  const managed = creciChanged && isAdminCreatedBroker(user)
+    && /^corretor[.][a-f0-9]{12}@acesso[.]potilar[.]com[.]br$/.test(user.email ?? '');
+  const writer = managed ? createAdminClient() : supabase;
+  let query = writer.from('profiles').update(updatePayload)
+    .eq('id', user.id).eq('account_type', profile.account_type);
+  if (managed) query = query.eq('role', 'owner');
+  const { data: saved, error } = await query.select('id').maybeSingle();
+  if (error || !saved) {
+    const reason = /INVALID_CPF|INVALID_CNPJ/.test(error?.message ?? '') ? 'document' : 'save';
+    redirect('/mi-cuenta?secao=perfil-publico&profile_error=' + reason);
   }
 
   revalidatePath('/mi-cuenta');
