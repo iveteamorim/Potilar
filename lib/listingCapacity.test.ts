@@ -361,3 +361,19 @@ test('paid avulso requires server-side confirmation evidence', () => {
   );
   assert.equal(listingCanOccupyExtraSlot({ payment_status: 'pix_pending' }), true);
 });
+
+test('admin-created brokers retain twenty free slots without subscribing', () => {
+  const broker = { accountType: 'corretor', adminBrokerLimit: 20, activeCount: 5 };
+  const snapshot = buildCapacitySnapshot(broker);
+  assert.equal(snapshot.hasPlan, false);
+  assert.equal(snapshot.freeLimit, 20);
+  assert.equal(snapshot.coveredLimit, 20);
+  assert.equal(snapshot.importableSlots, 15);
+  assert.equal(resolveListingCapacity({ ...broker, activeCount: 19 }).action, 'allow_free');
+  assert.equal(resolveListingCapacity({ ...broker, activeCount: 20 }).action, 'require_avulso');
+  assert.equal(getImportableSlotCount({ ...broker, activeCount: 20 }), 0);
+  assert.equal(buildCapacitySnapshot({ ...broker, professionalPlan: 'corretor' }).coveredLimit, 20);
+  assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'particular' }).freeLimit, 2);
+  assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'imobiliaria' }).freeLimit, 10);
+  assert.equal(buildCapacitySnapshot({ ...broker, adminBrokerLimit: null }).importableSlots, 0);
+});

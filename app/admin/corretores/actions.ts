@@ -119,6 +119,12 @@ async function loadAdminCreatedUser(admin: ReturnType<typeof createAdminClient>,
   return data.user;
 }
 
+async function registerBrokerCapacity(admin: ReturnType<typeof createAdminClient>, ownerId: string) {
+  const { error } = await admin.from('admin_broker_capacity')
+    .upsert({ owner_id: ownerId }, { onConflict: 'owner_id', ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
 export async function createPendingCorretores(lines: string, accountType: AdminAccountType) {
   const { admin } = await requireAdmin();
   if (!['corretor', 'imobiliaria', 'particular'].includes(accountType)) throw new Error('Selecione o tipo de conta.');
@@ -179,6 +185,7 @@ export async function createPendingCorretores(lines: string, accountType: AdminA
         .upsert(profile).select('account_type').single();
       if (saveError) throw new Error(saveError.message);
       if (saved?.account_type !== accountType) throw new Error('Tipo de conta incorreto.');
+      if (accountType === 'corretor') await registerBrokerCapacity(admin, data.user.id);
       created += 1;
     } catch (error) {
       await admin.auth.admin.deleteUser(data.user.id);
@@ -207,6 +214,7 @@ export async function restoreBrokerType(id: string) {
   const { admin } = await requireAdmin();
   const user = await loadAdminCreatedUser(admin, id);
   if (user.user_metadata.account_type !== 'corretor') throw new Error('Conta não elegível.');
+  await registerBrokerCapacity(admin, id);
   const { error } = await admin.from('profiles').update({ account_type: 'corretor' })
     .eq('id', id).eq('role', 'owner').eq('account_type', 'particular').select('id').single();
   if (error) throw new Error(error.message);

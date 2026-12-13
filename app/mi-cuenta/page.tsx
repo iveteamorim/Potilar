@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from 'next';
 import Image from 'next/image';
+import { getAdminBrokerLimit } from '@/lib/listingCapacity.server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AlertTriangle, BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pencil, Plus, Ruler, Search, Settings, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
@@ -467,6 +468,7 @@ export default async function MinhaContaPage({
     const totalPortfolio = professionalListings.reduce((sum, listing) => sum + listing.price, 0);
     const languages = Array.isArray((profile as any).languages) && (profile as any).languages.length > 0 ? (profile as any).languages : ['Português'];
     const capacitySnapshot = buildCapacitySnapshot({
+      adminBrokerLimit: await getAdminBrokerLimit(user.id, profile.account_type),
       accountType: profile.account_type,
       professionalPlan: profile.professional_plan,
       activeCount: countCapacityActiveListings(listings ?? []),

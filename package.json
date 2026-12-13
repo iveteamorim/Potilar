@@ -12,7 +12,8 @@
     "bulk:images": "node scripts/bulk-update-listing-images.mjs",
     "bulk:images:dry": "node scripts/bulk-update-listing-images.mjs --dry-run",
     "test:import": "node --experimental-strip-types scripts/test-listing-import.mjs",
-    "prebuild": "npm run test:import"
+    "prebuild": "npm run test:import && npm run test:capacity",
+    "test:capacity": "node --experimental-strip-types scripts/test-capacity.mjs"
   },
   "dependencies": {
     "@radix-ui/react-switch": "^1.0.3",

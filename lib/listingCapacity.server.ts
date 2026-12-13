@@ -7,7 +7,6 @@ import {
   getAvulsoOffer,
   getFreeActiveLimit,
   normalizeAccountType,
-  resolveListingCapacity,
   type CapacityListing,
   type CapacitySnapshot
 } from '@/lib/listingCapacity';
@@ -45,16 +44,26 @@ export async function loadCapacityListings(userId: string): Promise<CapacityList
   return (fallback.data ?? []) as CapacityListing[];
 }
 
+export async function getAdminBrokerLimit(userId: string, accountType?: string | null) {
+  if (accountType !== 'corretor') return null;
+  const { data, error } = await createAdminClient().from('admin_broker_capacity')
+    .select('free_limit').eq('owner_id', userId).maybeSingle();
+  // Never downgrade a managed broker to the retail quota on a failed lookup.
+  if (error) throw new Error(error.message);
+  return data?.free_limit ?? null;
+}
+
 export async function getListingCapacitySnapshot(
   userId: string,
   profile: ProfileCapacityRow,
   options?: { excludeListingId?: string | null; isSeasonal?: boolean }
 ): Promise<CapacitySnapshot> {
-  const listings = await loadCapacityListings(userId);
+  const [listings, adminBrokerLimit] = await Promise.all([loadCapacityListings(userId), getAdminBrokerLimit(userId, profile.account_type)]);
   const isAdmin = profile.role === 'admin';
   const activeCount = countCapacityActiveListings(listings, options?.excludeListingId);
 
   return buildCapacitySnapshot({
+    adminBrokerLimit,
     accountType: profile.account_type,
     professionalPlan: profile.professional_plan,
     activeCount,
@@ -83,7 +92,7 @@ export async function applyProfessionalPlanLoss(userId: string) {
     throw new Error(profileError.message);
   }
 
-  const freeLimit = getFreeActiveLimit(profile?.account_type);
+  const freeLimit = getFreeActiveLimit(profile?.account_type, await getAdminBrokerLimit(userId, profile?.account_type));
   const listings = await loadCapacityListings(userId);
   const keepIds = new Set(
     listings
@@ -138,14 +147,8 @@ export async function reactivateListingWithCapacity(userId: string, listingId: s
     throw new Error('Este anuncio nao pode ser reativado.');
   }
 
-  const snapshot = await getListingCapacitySnapshot(userId, profile, { excludeListingId: listingId });
-  const decision = resolveListingCapacity({
-    accountType: profile.account_type,
-    professionalPlan: profile.professional_plan,
-    activeCount: snapshot.activeCount,
-    isAdmin: profile.role === 'admin',
-    isSeasonal: listing.transaction === 'Temporada'
-  });
+  const snapshot = await getListingCapacitySnapshot(userId, profile, { excludeListingId: listingId, isSeasonal: listing.transaction === 'Temporada' });
+  const decision = snapshot.decision;
 
   if (decision.action === 'require_avulso') {
     const now = new Date().toISOString();
