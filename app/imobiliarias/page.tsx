@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import ProfessionalPlanCards from '@/components/ProfessionalPlanCards';
 import { getFreeActiveLimit } from '@/lib/listingCapacity';
-import { PLANS, formatPlanPrice } from '@/lib/plans';
 
 export const metadata: Metadata = {
   title: 'Imobiliárias e corretores no RN | Potilar',
@@ -105,9 +104,7 @@ export default function ImobiliariasPage() {
             <div className="min-w-0">
               <h2 className="font-display text-4xl text-white md:text-5xl">Planos</h2>
               <div className="mt-3 space-y-1 text-sm leading-6 text-ocean-50 sm:text-base">
-                <p>Corretor: {getFreeActiveLimit('corretor')} imóveis grátis → {formatPlanPrice(PLANS.professional.corretor.price, { perMonth: true })} até {PLANS.professional.corretor.listingLimit}.</p>
-                <p>Imobiliária: {getFreeActiveLimit('imobiliaria')} imóveis grátis → {formatPlanPrice(PLANS.professional.imobiliaria.price, { perMonth: true })} até {PLANS.professional.imobiliaria.listingLimit}.</p>
-                <p>Imobiliária Pro: {formatPlanPrice(PLANS.professional.plus.price, { perMonth: true })} até {PLANS.professional.plus.listingLimit}.</p>
+                <p>Compare as vagas incluídas e a mensalidade de cada plano.</p>
               </div>
             </div>
             <Link href="/planos" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-ocean-200 hover:text-white">

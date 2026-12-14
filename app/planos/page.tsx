@@ -14,7 +14,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import ProfessionalPlanCards from '@/components/ProfessionalPlanCards';
-import { PLANS, formatPlanPrice, getFreeListingLimit, getProfessionalPlanPublicLabel } from '@/lib/plans';
+import { PLANS, formatPlanPrice, getFreeListingLimit } from '@/lib/plans';
 import { getFreeActiveLimit } from '@/lib/listingCapacity';
 
 export const metadata: Metadata = {
@@ -53,19 +53,25 @@ const particularPlans = [
 
 const comparison = [
   [
-    'Entrada',
+    'Conta gratuita',
     `Até ${getFreeActiveLimit('corretor')} imóveis grátis`,
     `Até ${getFreeActiveLimit('imobiliaria')} imóveis grátis`,
-    '—'
+    `Até ${getFreeActiveLimit('imobiliaria')} imóveis grátis`
   ],
   [
-    'Plano pago',
-    `${formatPlanPrice(PLANS.professional.corretor.price, { perMonth: true })} até ${PLANS.professional.corretor.listingLimit}`,
-    `${formatPlanPrice(PLANS.professional.imobiliaria.price, { perMonth: true })} até ${PLANS.professional.imobiliaria.listingLimit}`,
-    `${formatPlanPrice(PLANS.professional.plus.price, { perMonth: true })} até ${PLANS.professional.plus.listingLimit}`
+    'Mensalidade',
+    `${formatPlanPrice(PLANS.professional.corretor.price)} /mês`,
+    `${formatPlanPrice(PLANS.professional.imobiliaria.price)} /mês`,
+    `${formatPlanPrice(PLANS.professional.plus.price)} /mês`
   ],
   [
-    '✨ Melhorias com IA / mês',
+    'Vagas incluídas',
+    String(PLANS.professional.corretor.listingLimit),
+    String(PLANS.professional.imobiliaria.listingLimit),
+    String(PLANS.professional.plus.listingLimit)
+  ],
+  [
+    'Créditos de IA por mês',
     String(PLANS.professional.corretor.aiCredits),
     String(PLANS.professional.imobiliaria.aiCredits),
     String(PLANS.professional.plus.aiCredits)
@@ -231,7 +237,7 @@ export default function PlanosPage() {
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Planos profissionais</p>
               <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">
-                Gratis para começar. Plano só quando a carteira cresce.
+                Escolha o plano pelo tamanho da sua carteira.
               </h2>
             </div>
             <Link href={contactHref} className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-800">
@@ -257,9 +263,9 @@ export default function PlanosPage() {
               <thead>
                 <tr className="text-slate-500">
                   <th className="border-b border-sand-200 px-4 py-3 font-semibold">Recurso</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">{getProfessionalPlanPublicLabel('corretor')}</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">{getProfessionalPlanPublicLabel('imobiliaria')}</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">{getProfessionalPlanPublicLabel('plus')}</th>
+                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.corretor.listingLimit}</th>
+                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.imobiliaria.listingLimit}</th>
+                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.plus.listingLimit}</th>
                 </tr>
               </thead>
               <tbody>
