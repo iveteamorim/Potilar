@@ -210,7 +210,7 @@ export default function PropertyCard({
       ? 'relative h-48 w-full overflow-hidden rounded-lg bg-sand-50 md:col-start-1 md:h-full md:min-h-[12rem] dark:bg-slate-950'
       : 'relative h-48 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[17rem] md:rounded-r-xl'
     : isCompact
-      ? 'relative h-[clamp(11rem,56vw,13.5rem)] w-full grow shrink-0 overflow-hidden'
+      ? 'relative h-[clamp(10.5rem,53vw,12.75rem)] w-full grow shrink-0 overflow-hidden'
       : 'relative h-60 w-full overflow-hidden lg:h-64';
   const favoriteButtonClassName = isCompact
     ? 'h-8 w-8 shadow-md'

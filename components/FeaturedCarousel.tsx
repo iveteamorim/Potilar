@@ -54,7 +54,7 @@ export default function FeaturedCarousel({ items }: { items: Property[] }) {
         className="mt-6 flex snap-x gap-2.5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map((property) => (
-          <div key={property.id} className="flex w-[78vw] max-w-[288px] shrink-0 snap-start self-stretch sm:w-[288px]">
+          <div key={property.id} className="flex w-[75vw] max-w-[272px] shrink-0 snap-start self-stretch sm:w-[272px]">
             <PropertyCard property={property} variant="compact" />
           </div>
         ))}
