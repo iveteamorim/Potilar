@@ -22,8 +22,7 @@ export default function ProfessionalPlanCards({ contactHref }: { contactHref: st
           return (
             <article key={id} className={`relative flex flex-col rounded-3xl border bg-white p-6 shadow-sm dark:bg-slate-900 ${popular ? 'border-green-600 ring-1 ring-green-600' : 'border-sand-200 dark:border-slate-700'}`}>
               {popular && <span className="absolute -top-3 left-6 rounded-full bg-green-700 px-3 py-1 text-xs font-bold text-white">Mais popular</span>}
-              <p className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">{account === 'corretor' ? 'Para corretores' : 'Para imobiliárias'}</p>
-              <h3 className="mt-2 text-2xl font-bold">{name}</h3>
+              <h3 className="text-2xl font-bold">{name}</h3>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Recomendado para {range} imóveis</p>
               <p className="mt-6 flex flex-wrap items-baseline gap-1">
                 <strong className="text-3xl font-extrabold tracking-tight">{formatPlanPrice(plan.price)}</strong>
