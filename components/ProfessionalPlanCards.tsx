@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, Layers } from 'lucide-react';
 import ProfessionalPlanCheckoutButton from '@/components/ProfessionalPlanCheckoutButton';
 import { createClient } from '@/lib/supabase/server';
-import { getAdminBrokerLimit } from '@/lib/listingCapacity.server';
-import { getFreeActiveLimit, isPlanAllowedForAccount } from '@/lib/listingCapacity';
+import { isPlanAllowedForAccount } from '@/lib/listingCapacity';
 import { PLANS, formatPlanPrice } from '@/lib/plans';
 
 const cards = [
@@ -17,9 +16,6 @@ export default async function ProfessionalPlanCards({ contactHref }: { contactHr
   const { data: { user } } = await supabase.auth.getUser();
   const profile = user ? (await supabase.from('profiles').select('account_type').eq('id', user.id).maybeSingle()).data : null;
   const type = profile?.account_type;
-  const limit = user && type
-    ? await getAdminBrokerLimit(user.id, type).then(value => getFreeActiveLimit(type, value)).catch(() => null)
-    : null;
 
   return (
     <div className="space-y-5 text-slate-950 dark:text-white">
@@ -59,19 +55,6 @@ export default async function ProfessionalPlanCards({ contactHref }: { contactHr
             </article>
           );
         })}
-      </div>
-      <div className="flex flex-col gap-3 rounded-2xl bg-sand-50 px-5 py-4 dark:bg-slate-800 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="font-bold">Conta gratuita</p>
-          <p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-200">
-            {user ? (limit === null ? 'Confira sua cota gratuita no painel.' : 'Sua conta inclui ' + limit + ' imóveis grátis.') : (
-              <>Particular · {getFreeActiveLimit('particular')} imóveis grátis &nbsp; | &nbsp; Corretor · {getFreeActiveLimit('corretor')} imóveis grátis &nbsp; | &nbsp; Imobiliária · {getFreeActiveLimit('imobiliaria')} imóveis grátis</>
-            )}
-          </p>
-        </div>
-        <Link href={user ? '/mi-cuenta' : '/login?mode=signup'} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-ocean-700 px-5 py-3 text-sm font-bold text-white hover:bg-ocean-800">
-          {user ? 'Ver minha conta' : 'Começar grátis'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
       </div>
       <article className="flex flex-col gap-5 rounded-3xl border border-sand-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center">
         <Layers className="hidden h-8 w-8 text-ocean-600 md:block" aria-hidden="true" />
