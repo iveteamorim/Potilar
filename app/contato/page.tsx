@@ -17,13 +17,9 @@ export default function ContatoPage() {
       <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
         <div className="space-y-6">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Contato</p>
-            <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">
-              Vamos conversar sobre o seu próximo imóvel.
+            <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">
+              Vamos conversar
             </h1>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-              Por enquanto, a Potilar centraliza o atendimento pelo formulario abaixo para responder com mais organizacao.
-            </p>
           </div>
           <div className="grid gap-3 text-sm text-slate-700 dark:text-slate-200">
             <Link
@@ -33,7 +29,7 @@ export default function ContatoPage() {
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
                 <FileText className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span>Atendimento por formulario</span>
+              <span>Atendimento por formulário</span>
             </Link>
             <a
               href="mailto:contato@potilar.com.br"
