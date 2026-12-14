@@ -1,3 +1,4 @@
+import { BrokerCounts } from '@/components/BrokerCounts';
 import { needsXmlNotice } from '@/lib/crmSync.server';
 import { Suspense, type ReactNode } from 'react';
 import { CreditCard, FileSpreadsheet, Globe2, Home, MessageCircle, Pencil, Sparkles } from 'lucide-react';
@@ -49,20 +50,23 @@ export default async function AccountLayout({ children }: { children: ReactNode 
   ] as const;
 
   return <div className="broker-account-layout">
+    <BrokerCounts
+        unreadNotifications={Number(notifications?.unread ?? 0)}
+        pendingDocuments={pendingDocuments}
+        pendingXml={pendingXml}
+        unreadMessages={Number(notifications?.unread_messages ?? 0)}
+    >
     <Suspense fallback={null}>
       <MobileBrokerNavigation
         firstName={displayName.trim().split(/\s+/)[0] || 'Corretor'}
         photoUrl={profile.profile_image_url || portfolio?.photo_url || null}
         profilePath={profilePath}
         aiCreditBalance={Number(balance ?? 0)}
-        unreadNotifications={Number(notifications?.unread ?? 0)}
-        pendingDocuments={pendingDocuments}
-        pendingXml={pendingXml}
-        unreadMessages={Number(notifications?.unread_messages ?? 0)}
         menuItems={menu.filter(([, href]) => !portfolio || !['/mi-cuenta/importar', '/mi-cuenta/creditos', '/mi-cuenta?secao=perfil-publico'].includes(href))
           .map(([label, href, Icon, kind]) => ({ label, href, kind, icon: <Icon aria-hidden="true" className="h-5 w-5 shrink-0" /> }))}
       />
     </Suspense>
     {children}
+    </BrokerCounts>
   </div>;
 }

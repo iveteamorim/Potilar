@@ -1,21 +1,18 @@
 'use client';
 
+import { useBrokerCounts } from './BrokerCounts';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Home, LayoutGrid, Mail, Menu, MessageCircle, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
-export default function MobileBrokerNavigation({ firstName, photoUrl, profilePath, menuItems, aiCreditBalance, unreadNotifications, pendingDocuments, pendingXml, unreadMessages }: {
+export default function MobileBrokerNavigation({ firstName, photoUrl, profilePath, menuItems, aiCreditBalance }: {
   firstName: string;
   photoUrl: string | null;
   profilePath: string;
   menuItems: { label: string; href: string; kind: 'default' | 'ai'; icon: ReactNode; hint?: string }[];
   aiCreditBalance: number;
-  unreadNotifications: number;
-  pendingDocuments: boolean;
-  pendingXml: boolean;
-  unreadMessages: number;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -68,27 +65,8 @@ export default function MobileBrokerNavigation({ firstName, photoUrl, profilePat
   }, [showNavigation]);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [counts, setCounts] = useState({ notifications: unreadNotifications, messages: unreadMessages });
-  useEffect(() => {
-    const supabase = createClient();
-    let active = true;
-    async function refreshCounts() {
-      if (document.visibilityState !== 'visible') return;
-      const { data, error } = await supabase.rpc('get_broker_notifications', { p_limit: 0 });
-      if (active && !error && data) {
-        setCounts({ notifications: Number(data.unread ?? 0), messages: Number(data.unread_messages ?? 0) });
-      }
-    }
-    const interval = window.setInterval(refreshCounts, 20000);
-    window.addEventListener('focus', refreshCounts);
-    void refreshCounts();
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-      window.removeEventListener('focus', refreshCounts);
-    };
-  }, [pathname, searchParams, counts.notifications, unreadMessages]);
-  const notificationCount = counts.notifications + Number(pendingDocuments) + Number(pendingXml);
+  const counts = useBrokerCounts();
+  const notificationCount = counts.notifications;
   const section = searchParams.get('secao');
   const overview = pathname === '/mi-cuenta' && !section;
   const listingSection = (pathname === '/mi-cuenta' && section === 'anuncios') || pathname.startsWith('/mi-cuenta/editar/');
