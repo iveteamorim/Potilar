@@ -507,7 +507,7 @@ export default async function MinhaContaPage({
                 ['IA e créditos', Sparkles, '/mi-cuenta/creditos', 'ai'],
                 ['Pagamentos', CreditCard, '/mi-cuenta/pagamentos', 'default']
               ] as const).filter(([, , href]) => (!pendingBroker || !['/mi-cuenta/importar', '/mi-cuenta/creditos', publicProfilePath].includes(href)));
-    const mobileListings = showOverview ? (listings ?? []).map(listing => ({
+    const overviewListings = showOverview ? (listings ?? []).map(listing => ({
       id: String(listing.id),
       title: String(listing.title || 'Anúncio'),
       location: [listing.neighborhood, listing.location].filter(Boolean).join(', '),
@@ -527,7 +527,7 @@ export default async function MinhaContaPage({
           profilePath={profileSettingsPath}
           canCreate={!pendingBroker}
           canImport={!pendingBroker}
-          listings={mobileListings}
+          listings={overviewListings}
         />
       )}
       <div className={showOverview ? 'hidden desktop:contents' : 'contents'}>
@@ -621,6 +621,39 @@ export default async function MinhaContaPage({
             <ProfessionalOverviewStats activeCount={capacitySnapshot.activeCount} totalPortfolio={totalPortfolio} aiCreditBalance={aiCreditBalance} />
 
             {!pendingBroker && <BrokerPotilarScoreCard gamification={brokerGamification} />}
+
+            {overviewListings.length > 0 && (
+              <section aria-labelledby="recent-listings" className="rounded-xl border border-sand-200 bg-white px-5 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="mb-1 flex items-center justify-between gap-4">
+                  <h2 id="recent-listings" className="text-lg font-bold">Seus anúncios recentes</h2>
+                  <Link href={listingsPath} className="text-sm font-semibold text-ocean-700 underline dark:text-ocean-200">
+                    Ver todos os anúncios
+                  </Link>
+                </div>
+                <ul className="divide-y divide-sand-200 dark:divide-slate-800">
+                  {overviewListings.slice(0, 3).map(listing => (
+                    <li key={listing.id} className="flex items-center gap-4 py-2">
+                      <div className="grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand-100 text-slate-500 xl:w-36">
+                        {listing.image ? (
+                          <Image src={listing.image} alt="" width={144} height={56} unoptimized className="h-14 w-full object-cover" />
+                        ) : <Home aria-hidden="true" className="h-6 w-6" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold" title={listing.title}>{listing.title}</p>
+                        <p className="truncate text-sm text-slate-600 dark:text-slate-300">{listing.location}</p>
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${listing.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700'}`}>
+                        {listing.statusLabel}
+                      </span>
+                      <Link href={'/mi-cuenta/editar/' + listing.id} aria-label={'Editar ' + listing.title}
+                        className="ml-3 inline-flex items-center gap-2 rounded-lg border border-ocean-300 px-4 py-2 text-sm font-semibold text-ocean-700 hover:bg-ocean-50 dark:text-ocean-200 dark:hover:bg-slate-800">
+                        <Pencil aria-hidden="true" className="h-4 w-4" />Editar
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             </>}
 
             {!pendingBroker && professionalView === publicProfilePath && <>
