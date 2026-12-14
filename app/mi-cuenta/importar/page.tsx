@@ -1,3 +1,4 @@
+import {feedSummary} from '@/lib/crmSync.server';
 import { readAdminReturnSession } from '@/lib/adminReturnSession';
 import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 import type { Metadata } from 'next';
@@ -5,7 +6,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, FileSpreadsheet, Globe2, Link2, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { importListingsFromCsv, importListingsFromPortal, importListingsFromXml } from './actions';
+import { manageXml, importListingsFromCsv, importListingsFromPortal, importListingsFromXml } from './actions';
 import { SpreadsheetImportForm } from './SpreadsheetImportForm';
 
 export const metadata: Metadata = {
@@ -29,6 +30,11 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
     const availableText = available === '0' ? ' Nao ha vagas gratis disponiveis. Nao criamos cobrancas automaticas na importacao.' : available ? ` Voce ainda pode importar ${available} anuncio(s) agora.` : '';
     return `${limitText}${availableText}`;
   }
+  if(error==='xml_busy') return 'Já existe uma conexão ou sincronização em andamento. Atualize a página.';
+  if(error==='xml_id') return 'Cada imóvel precisa de um código único e permanente no XML.';
+  if(error==='xml_size') return 'O arquivo XML supera o limite de 8 MB.';
+  if(error==='xml_storage') return 'Não foi possível concluir o processamento. Confira os anúncios e tente novamente.';
+  if(error==='xml_invalid') return 'Não foi possível ler o XML completo. Confira o link, a cidade e o preço dos imóveis.';
   if (error === 'xml_url') return 'Informe uma URL XML publica e valida.';
   if (error === 'xml_fetch') return 'Nao conseguimos acessar essa URL XML. Verifique se o link esta publico e tente novamente.';
   if (error === 'xml_empty') return 'Nao encontramos imoveis reconheciveis nesse XML. Confirme se o feed contem anuncios ativos.';
@@ -68,6 +74,7 @@ export default async function ImportarPage({
   const requestedMethod = searchParams?.source ??
     (searchParams?.error?.startsWith('portal_') ? 'portal' : searchParams?.repaired || searchParams?.error === 'csv' || searchParams?.error === 'empty' || searchParams?.success ? 'planilha' : 'xml');
   const method = methods.find((item) => item.id === requestedMethod)?.id ?? 'xml';
+  const feed=method==='xml'?await feedSummary(user.id).catch(()=>undefined):null;
   const isPortal = method === 'portal';
 
   return (
@@ -133,7 +140,17 @@ export default async function ImportarPage({
 
 
         <section className="rounded-xl border border-sand-200 bg-white p-4 sm:p-7 dark:border-slate-700 dark:bg-slate-900">
-          {method === 'planilha' ? (
+          {feed===undefined ? <p role="alert">{getErrorMessage('xml_storage')}</p> : feed ? (
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold">XML conectado · {feed.host}</h2>
+              <p>Sincronização a cada 6 horas. Última tentativa em {new Date(feed.at).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'})} (RN).</p>
+              <p role="status" className={feed.error?'text-red-600':'font-semibold'}>{feed.error?getErrorMessage(feed.message):feed.message}</p>
+              <form action={manageXml} className="flex flex-wrap gap-4">
+                <button name="action" value="run" className="rounded-xl bg-ocean-700 px-5 py-3 font-semibold text-white">Sincronizar agora</button>
+                <button name="action" value="disconnect" className="underline">Desconectar sem excluir anúncios</button>
+              </form>
+            </div>
+          ) : method === 'planilha' ? (
             <SpreadsheetImportForm canRepair={!!readAdminReturnSession()} slots={importableSlots} action={importListingsFromCsv} />
           ) : (
             <form action={isPortal ? importListingsFromPortal : importListingsFromXml} className="space-y-4">
@@ -143,6 +160,10 @@ export default async function ImportarPage({
                   {isPortal ? 'Cole o link público do seu catálogo em outro portal.' : 'Use o link gerado pelo seu site ou CRM.'}
                 </p>
               </div>
+              {!isPortal && <div className="space-y-1">
+                <label className="flex items-center gap-2 font-semibold"><input type="checkbox" name="action" value="connect" />Sincronizar automaticamente a cada 6 horas</label>
+                <p className="text-sm">Use códigos únicos no XML. Novos imóveis vão para revisão dentro da sua cota. Atualizamos preços e fotos e pausamos anúncios vendidos, alugados ou retirados pelo CRM. Anúncios antigos não são vinculados automaticamente.</p>
+              </div>}
               <div className="flex flex-col gap-3 sm:flex-row">
                 <input id="import-url" name={isPortal ? 'url' : 'xml_url'} type="url" required aria-describedby="import-url-help"
                   placeholder={isPortal ? 'https://www.portalimobiliario.com.br/seu-perfil' : 'https://seusite.com.br/imoveis.xml'}

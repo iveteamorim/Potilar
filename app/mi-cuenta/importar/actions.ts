@@ -1,5 +1,7 @@
 'use server';
 
+import {syncOwner} from '@/lib/crmSync.server';
+import {downloadXml} from '@/lib/crmDownload';
 import { readAdminReturnSession } from '@/lib/adminReturnSession';
 import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
 import { revalidatePath } from 'next/cache';
@@ -301,24 +303,28 @@ async function insertImportedRows(rows: ImportRow[]) {
   };
 }
 
+export async function manageXml(formData:FormData) {
+  const {data:{user}}=await createClient().auth.getUser();
+  if(!user) redirect('/login?next=/mi-cuenta/importar');
+  const action=formData.get('action');
+  if(action!=='connect' && action!=='run' && action!=='disconnect') return;
+  let issue='';
+  try {
+    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim());
+  } catch(error) {
+    issue=error instanceof Error && /^xml_[a-z]+$/.test(error.message)?error.message:'xml_invalid';
+  }
+  revalidatePath('/mi-cuenta','layout');
+  redirect('/mi-cuenta/importar?source=xml'+(issue?'&error='+issue:''));
+}
+
 export async function importListingsFromXml(formData: FormData) {
+  if(formData.get('action')==='connect') return manageXml(formData);
+  const {data:{user}}=await createClient().auth.getUser();
+  if(!user) redirect('/login?next=/mi-cuenta/importar');
   const xmlUrl = String(formData.get('xml_url') ?? '').trim();
-
-  if (!isSafePublicUrl(xmlUrl)) {
-    redirect('/mi-cuenta/importar?error=xml_url');
-  }
-  const url = new URL(xmlUrl);
-
-  const response = await fetch(url.toString(), {
-    headers: { accept: 'application/xml,text/xml,text/plain,*/*', 'user-agent': USER_AGENT },
-    cache: 'no-store'
-  });
-
-  if (!response.ok) {
-    redirect('/mi-cuenta/importar?error=xml_fetch');
-  }
-
-  const xml = (await response.text()).slice(0, 8_000_000);
+  const xml=await downloadXml(xmlUrl).catch(()=>null);
+  if(!xml) redirect('/mi-cuenta/importar?error=xml_fetch');
   const rows = parseRowsFromXml(xml).slice(0, MAX_IMPORT_ROWS);
 
   if (rows.length === 0) {

@@ -1,0 +1,199 @@
+import { createAdminClient } from './supabase/admin';
+import { getListingCapacitySnapshot } from './listingCapacity.server';
+import { slugify } from './slugify';
+import { downloadXml } from './crmDownload';
+import { crmPatch, checkedUrl, crmId, parseCrm } from './crmXml';
+
+const bucket = 'potilar-private-crm';
+const store = () => createAdminClient().storage.from(bucket);
+const path = (owner: string) => 'feeds/' + owner + '.json';
+type Feed = { url: string; at: string; message: string; error: boolean };
+async function ready(create = false) {
+  const storage = createAdminClient().storage;
+  const { data, error } = await storage.getBucket(bucket);
+  if (data && !data.public) return true;
+  if (!data && /not found/i.test(error?.message || '')) {
+    if (!create) return false;
+    const result = await storage.createBucket(bucket, { public: false, fileSizeLimit: 32768 });
+    if (!result.error) return true;
+  }
+  throw Error('xml_storage');
+}
+
+async function read(owner: string): Promise<Feed | null> {
+  const list = await store().list('feeds', { search: owner });
+  if (list.error) throw Error('xml_storage');
+  if (!list.data.some((f) => f.name === owner + '.json')) return null;
+  const { data, error } = await store().download(path(owner));
+  if (error) throw Error('xml_storage');
+  return JSON.parse(await data.text());
+}
+
+async function write(owner: string, feed: Feed) {
+  const { error } = await store().upload(path(owner), Buffer.from(JSON.stringify(feed)), {
+    upsert: true,
+    contentType: 'application/json',
+    cacheControl: '0',
+  });
+  if (error) throw Error('xml_storage');
+}
+
+export async function feedSummary(owner: string) {
+  if (!(await ready())) return null;
+  const feed = await read(owner);
+  return (
+    feed && { host: checkedUrl(feed.url).hostname, at: feed.at, message: feed.message, error: feed.error }
+  );
+}
+
+export async function feedOwners() {
+  const owners: string[] = [];
+  if (!(await ready())) return owners;
+  for (let offset = 0; ; offset += 100) {
+    const { data, error } = await store().list('feeds', {
+      limit: 100,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+    if (error) throw Error('xml_storage');
+    for (const entry of data)
+      if (/^[a-f0-9-]{36}\.json$/.test(entry.name)) owners.push(entry.name.slice(0, -5));
+    if (data.length < 100) return owners;
+  }
+}
+
+async function applyFeed(owner: string, url: string) {
+  const db = createAdminClient();
+  const { data: profile, error } = await db
+    .from('profiles')
+    .select('account_type,professional_plan,full_name,company_name,phone,email')
+    .eq('id', owner)
+    .single();
+  if (error || !['imobiliaria', 'corretor'].includes(profile.account_type)) throw Error('professional');
+  const xml = await downloadXml(url);
+  const rows = parseCrm(xml);
+  const source = checkedUrl(url).href;
+  const { data: existing, error: listingError } = await db
+    .from('listings')
+    .select('id,title,location,neighborhood,price,images,status,transaction')
+    .eq('owner_id', owner)
+    .limit(1000);
+  if (listingError || existing.length >= 1000) throw Error('xml_storage');
+  const byId = new Map(existing.map((row) => [row.id, row]));
+  const { importableSlots } = await getListingCapacitySnapshot(owner, profile);
+  const additions = [];
+  let updated = 0,
+    paused = 0,
+    skipped = 0;
+  const changes: Array<() => Promise<void>> = [];
+  for (const { code, values, removed } of rows) {
+    const id = crmId(owner, source, code);
+    const current = byId.get(id);
+    if (!current) {
+      if (removed) continue;
+      // Do not assume ownership of older manual, CSV or one-off XML imports.
+      const duplicate = existing.some(
+        (item) =>
+          slugify(item.title) === slugify(values.title) &&
+          slugify(item.location) === slugify(values.location) &&
+          item.transaction === values.transaction &&
+          slugify(item.neighborhood || '') === slugify(values.neighborhood || ''),
+      );
+      if (duplicate || additions.length >= importableSlots) {
+        skipped++;
+        continue;
+      }
+      additions.push({
+        ...values,
+        id,
+        owner_id: owner,
+        slug: slugify(values.title + '-' + id),
+        status: 'pending',
+        publication_kind: 'free',
+        payment_status: 'not_required',
+        features: [],
+        contact_name: profile.company_name || profile.full_name || 'Anunciante',
+        contact_phone: profile.phone,
+        contact_whatsapp: profile.phone,
+        contact_email: profile.email,
+        contact_methods: profile.phone ? ['whatsapp'] : ['email'],
+      });
+      continue;
+    }
+    const patch = crmPatch(current, removed, values);
+    if (!patch) continue;
+    changes.push(async () => {
+      const saved = await db
+        .from('listings')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('owner_id', owner)
+        .eq('id', id)
+        .eq('status', current.status)
+        .select('id')
+        .single();
+      if (saved.error) throw Error('xml_storage');
+      if (removed) paused++;
+      else updated++;
+    });
+  }
+  for (let i = 0; i < changes.length; i += 6) {
+    const results = await Promise.allSettled(changes.slice(i, i + 6).map((change) => change()));
+    if (results.some((r) => r.status === 'rejected')) throw Error('xml_storage');
+  }
+  if (additions.length) {
+    const inserted = await db.from('listings').insert(additions);
+    if (inserted.error) throw Error('xml_storage');
+  }
+  return (
+    additions.length +
+    ' para revisão · ' +
+    updated +
+    ' atualizados · ' +
+    paused +
+    ' pausados · ' +
+    skipped +
+    ' ignorados por limite ou possível duplicidade'
+  );
+}
+
+export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disconnect', raw = '') {
+  if (!(await ready(action === 'connect'))) throw Error('xml_storage');
+  const files = store();
+  const lock = 'locks/' + owner;
+  const acquire = () => files.upload(lock, Buffer.from('1'), { upsert: false });
+  if ((await acquire()).error) {
+    const result = await files.list('locks', { search: owner });
+    const old = result.data?.find((f) => f.name === owner);
+    if (!old?.created_at || Date.now() - Date.parse(old.created_at) < 600000) throw Error('xml_busy');
+    await files.remove([lock]);
+    if ((await acquire()).error) throw Error('xml_busy');
+  }
+  try {
+    if (action === 'disconnect') {
+      if ((await files.remove([path(owner)])).error) throw Error('xml_storage');
+      return;
+    }
+    const current = await read(owner);
+    if (action === 'connect' && current) throw Error('xml_busy');
+    const url = current?.url || raw;
+    if (!url) throw Error('xml_url');
+    checkedUrl(url);
+    const at = new Date().toISOString();
+    let message: string;
+    try {
+      message = await applyFeed(owner, url);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const issue = ['xml_id', 'xml_size', 'xml_url', 'xml_storage', 'xml_empty', 'professional'].includes(
+        code,
+      )
+        ? code
+        : 'xml_invalid';
+      if (current) await write(owner, { url, at, message: issue, error: true });
+      throw Error(issue);
+    }
+    await write(owner, { url, at, message, error: false });
+  } finally {
+    await files.remove([lock]);
+  }
+}

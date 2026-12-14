@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/sync-xml", "schedule": "15 */6 * * *" },
     {
       "path": "/api/cron/expire-listings",
       "schedule": "0 9 * * *"
