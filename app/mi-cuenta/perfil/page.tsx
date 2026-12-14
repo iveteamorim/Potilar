@@ -1,3 +1,4 @@
+import { getProfessionalPlan, formatPlanPrice } from '@/lib/plans';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import Link from 'next/link';
@@ -11,7 +12,7 @@ import { saveProfessionalCredentials } from './actions';
 import { createClient } from '@/lib/supabase/server';
 import { buildProfessionalProfileSlug, getPublicProfilePath, isProfessionalAccountType } from '@/lib/publicProfile';
 
-export default async function PerfilPublicoPage({ searchParams }: { searchParams?: { documentos?: string } }) {
+export default async function PerfilPublicoPage({ searchParams }: { searchParams?: { documentos?: string; assinatura?: string } }) {
   const supabase = createClient();
   const {
     data: { user }
@@ -73,6 +74,12 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   const documentLabel = isAgency ? 'CNPJ' : 'CPF';
   const creciLabel = isAgency ? 'CRECI PJ' : 'CRECI';
 
+  const {data:sub,error:subError} = await supabase.from('professional_plan_subscriptions')
+    .select('provider_subscription_id,status,plan_id,current_period_ends_at,price')
+    .eq('user_id',user.id).eq('provider','mercadopago').maybeSingle();
+  const plan = getProfessionalPlan(sub?.plan_id);
+  const end = sub?.current_period_ends_at && Date.parse(sub.current_period_ends_at) > Date.now()
+    ? new Date(sub.current_period_ends_at).toLocaleString('pt-BR',{timeZone:'America/Fortaleza',dateStyle:'short',timeStyle:'short'}) : null;
   const professionalFields = (isProfessional || portfolio) && (
     <form id="documentos" action={saveProfessionalCredentials} className="space-y-3 border-t border-sand-200 pt-4 dark:border-slate-700">
     <h2 className="text-sm font-semibold">Dados profissionais</h2>
@@ -119,6 +126,30 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         {isProfessional || portfolio ? (
           <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
         ) : <div className="broker-legacy-credit-tabs"><AccountTabs active="perfil" /></div>}
+        {(isProfessional || sub || portfolio) && <section id="assinatura" className="scroll-mt-24 space-y-3 rounded-2xl border border-ocean-200 p-5 text-sm">
+          <h2 className="text-xl font-semibold">Minha assinatura</h2>
+          {subError ? <p role="alert">Não foi possível consultar a assinatura. Tente novamente.</p> :
+            !sub || !plan ? <Link href="/planos#planos" className="underline">Ver planos mensais</Link> : <>
+            <p className="font-semibold">Profissional {plan.listingLimit} · {formatPlanPrice(Number(sub.price),{perMonth:true})}</p>
+            {sub.status === 'cancelled' ? <p role="status">Renovação cancelada. Não haverá novas cobranças.{end && ' Benefícios até '+end+' (RN).'}</p> :
+              <p>{sub.status === 'pending' && 'Aguardando confirmação do pagamento. '}Cobrança mensal automática. Sem fidelidade. Cancele quando quiser.</p>}
+            {end && sub.status !== 'cancelled' && <p>Período pago até {end} (RN).</p>}
+            <p>Ao cancelar, você mantém os benefícios até o fim do período pago. Depois, sua conta profissional volta à cota gratuita. Anúncios excedentes ficam pausados, sem exclusão.</p>
+            {searchParams?.assinatura === 'confirm' && <p role="alert">Digite CANCELAR para confirmar.</p>}
+            {searchParams?.assinatura === 'error' && <p role="alert">Não foi possível confirmar o cancelamento. Verifique a assinatura no Mercado Pago e tente novamente.</p>}
+            {searchParams?.assinatura === 'sync' && <p role="alert">O Mercado Pago confirmou o cancelamento. Atualize a página e tente novamente se o status não mudar.</p>}
+            {sub.status !== 'cancelled' && sub.provider_subscription_id && <details>
+              <summary className="cursor-pointer font-semibold text-red-700">Cancelar assinatura</summary>
+              <form action={cancelProfessionalSubscription} className="mt-3 flex flex-wrap items-end gap-3">
+                <input type="hidden" name="subscription" value={sub.provider_subscription_id}/>
+                <label>Digite CANCELAR para confirmar
+                  <input required name="confirmation" autoComplete="off" className="mt-1 block h-11 rounded-xl border px-3 dark:bg-slate-950"/>
+                </label>
+                <button className="h-11 rounded-xl bg-red-700 px-4 font-semibold text-white">Confirmar cancelamento</button>
+              </form>
+            </details>}
+          </>}
+        </section>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
           email={isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email) ? undefined : user.email ?? ''}
@@ -141,22 +172,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 lg:grid-cols-2">
-            <form action={cancelProfessionalSubscription} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
-              <h4 className="font-semibold text-red-800 dark:text-red-100">Cancelar assinatura</h4>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Cancela o plano profissional na Potilar e transforma a conta em particular. Para confirmar, escreva CANCELAR.
-              </p>
-              <input
-                name="confirmation"
-                placeholder="CANCELAR"
-                className="mt-4 h-11 w-full border border-red-200 bg-white px-3 text-sm font-semibold dark:border-red-900 dark:bg-slate-950"
-              />
-              <button type="submit" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl bg-red-700 px-4 text-sm font-semibold text-white">
-                Cancelar assinatura
-              </button>
-            </form>
-
+          <div className="mt-5">
             <form action={requestAccountDeletion} className="border border-red-100 bg-red-50/60 p-4 dark:border-red-900 dark:bg-red-950/20">
               <h4 className="font-semibold text-red-800 dark:text-red-100">Eliminar conta pública</h4>
               <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">

@@ -1,3 +1,4 @@
+import { applyProfessionalPlanLoss } from '@/lib/listingCapacity.server';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CLEARED_HIGHLIGHT_FIELDS } from '@/lib/listingLifecycle';
@@ -53,6 +54,24 @@ export async function GET(request: Request) {
       throw refreshedListingsError;
     }
 
+    const subscriptions = () => supabase.from('professional_plan_subscriptions');
+    const {data:due,error} = await subscriptions().select('user_id,plan_id,metadata,updated_at')
+      .eq('status','cancelled').eq('metadata->>expire_paid_access','true').lte('current_period_ends_at',nowIso);
+    if (error) throw error;
+    let failures = 0;
+    for (const row of due || []) {
+      try {
+        const profile = await supabase.from('profiles').select('professional_plan').eq('id',row.user_id).single();
+        if (profile.error) throw profile.error;
+        if (profile.data.professional_plan === row.plan_id) await applyProfessionalPlanLoss(row.user_id);
+        const saved = await subscriptions().update({metadata:{...row.metadata,expire_paid_access:false},updated_at:nowIso})
+          .eq('user_id',row.user_id).eq('updated_at',row.updated_at).eq('status','cancelled').select('user_id').single();
+        if (saved.error) throw saved.error;
+      } catch {
+        failures++;
+      }
+    }
+    if (failures) throw new Error('Pending subscription expirations: '+failures);
     return NextResponse.json({
       ok: true,
       pausedListings: expiredListings?.length ?? 0,

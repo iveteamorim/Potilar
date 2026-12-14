@@ -51,6 +51,11 @@ export default function ProfessionalPlanCheckoutButton({
         return;
       }
 
+      if (response.status === 409) {
+        window.location.href = '/mi-cuenta/perfil#assinatura';
+        return;
+      }
+
       if (response.status === 403) {
         setNextStep('account');
         setMessage('Para assinar este plano, entre com uma conta de ' + (accountType === 'corretor' ? 'corretor' : 'imobiliária') + '.');

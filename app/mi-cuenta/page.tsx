@@ -565,7 +565,7 @@ export default async function MinhaContaPage({
 
             {searchParams?.subscription_cancelled && (
               <AccountNotice>
-                Assinatura cancelada. Sua conta profissional continua, sem o plano pago. Os imóveis que cabem na cota grátis seguem publicados.
+                Renovação cancelada. Você mantém o acesso até o fim do período pago.
               </AccountNotice>
             )}
 
@@ -941,6 +941,7 @@ export default async function MinhaContaPage({
                     Ver minha página
                   </Link>
                 )}
+                <Link href="/mi-cuenta/perfil#assinatura" className="inline-flex rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold">Minha assinatura</Link>
                 <Link href="/mi-cuenta/perfil" className="inline-flex rounded-xl border border-ocean-200 bg-white px-4 py-2 text-sm font-semibold text-ocean-700">
                   Editar perfil
                 </Link>

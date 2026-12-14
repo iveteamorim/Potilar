@@ -6,7 +6,9 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 import { getHighlightPrice, type FeaturedPlanId } from '@/lib/plans';
-import { applyProfessionalPlanLoss, reactivateListingWithCapacity } from '@/lib/listingCapacity.server';
+import { stopRenewal } from '@/lib/monthlySubscription';
+import { recordCancellation } from '@/lib/subscription.server';
+import { reactivateListingWithCapacity } from '@/lib/listingCapacity.server';
 import { getAvulsoOffer, normalizeAccountType } from '@/lib/listingCapacity';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { slugify } from '@/lib/slugify';
@@ -414,74 +416,20 @@ export async function startAvulsoRenewal(formData: FormData) {
 }
 
 export async function cancelProfessionalSubscription(formData: FormData) {
-  const confirmation = String(formData.get('confirmation') ?? '').trim().toUpperCase();
-
-  if (confirmation !== 'CANCELAR') {
-    redirect('/mi-cuenta?subscription_error=confirm');
-  }
-
-  const supabase = createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect('/login?next=/mi-cuenta');
-  }
-
-  const adminSupabase = createAdminClient();
-  const { data: subscription } = await adminSupabase
-    .from('professional_plan_subscriptions')
-    .select('provider_subscription_id, metadata')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  const now = new Date().toISOString();
-
-  if (subscription?.provider_subscription_id && process.env.MERCADO_PAGO_ACCESS_TOKEN) {
-    await fetch(`https://api.mercadopago.com/preapproval/${subscription.provider_subscription_id}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${process.env.MERCADO_PAGO_ACCESS_TOKEN}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ status: 'cancelled' })
-    }).catch(() => null);
-  }
-
-  const { error: subscriptionError } = await adminSupabase
-    .from('professional_plan_subscriptions')
-    .update({
-      status: 'cancelled',
-      metadata: { ...(subscription?.metadata ?? {}), cancelled_by_user: true, cancelled_at: now },
-      cancelled_at: now,
-      updated_at: now
-    })
-    .eq('user_id', user.id);
-
-  if (subscriptionError) {
-    redirect(`/mi-cuenta?subscription_error=${encodeURIComponent(subscriptionError.message)}`);
-  }
-
-  try {
-    await applyProfessionalPlanLoss(user.id);
-  } catch (error) {
-    redirect(`/mi-cuenta?subscription_error=${encodeURIComponent(error instanceof Error ? error.message : 'plan_loss')}`);
-  }
-
-  const { error: profileError } = await adminSupabase
-    .from('profiles')
-    .update({
-      professional_plan: null
-    })
-    .eq('id', user.id);
-
-  if (profileError) {
-    redirect(`/mi-cuenta?subscription_error=${encodeURIComponent(profileError.message)}`);
-  }
-
-  revalidatePath('/mi-cuenta');
-  redirect('/mi-cuenta?subscription_cancelled=1');
+  const back = '/mi-cuenta/perfil?assinatura=';
+  if (String(formData.get('confirmation')).trim().toUpperCase() !== 'CANCELAR') redirect(back+'confirm#assinatura');
+  const {data:{user}} = await createClient().auth.getUser();
+  if (!user) redirect('/login?next=/mi-cuenta/perfil');
+  const {data:row} = await createAdminClient().from('professional_plan_subscriptions')
+    .select('provider_subscription_id,plan_id').eq('user_id',user.id).eq('provider','mercadopago').maybeSingle();
+  const id = row?.provider_subscription_id;
+  if (!id || id !== formData.get('subscription')) redirect(back+'error#assinatura');
+  const confirmed = await stopRenewal(id, 'professional_plan:'+user.id+':'+row.plan_id,
+    process.env.MERCADO_PAGO_ACCESS_TOKEN || '').catch(() => false);
+  if (!confirmed) redirect(back+'error#assinatura');
+  const saved = await recordCancellation(user.id,id);
+  revalidatePath('/mi-cuenta','layout');
+  redirect(back+(saved ? 'ok' : 'sync')+'#assinatura');
 }
 
 export async function requestAccountDeletion(formData: FormData) {

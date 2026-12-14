@@ -5,7 +5,8 @@ import { isPlanAllowedForAccount } from '@/lib/listingCapacity';
 import { isSecondListingCoupon } from '@/lib/listingCoupons';
 import { buildProfessionalProfileSlug } from '@/lib/publicProfile';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { applyProfessionalPlanLoss } from '@/lib/listingCapacity.server';
+import { recordCancellation } from '@/lib/subscription.server';
+import { paidUntil } from '@/lib/monthlySubscription';
 
 function getPaymentId(url: string, body: any) {
   const searchParams = new URL(url).searchParams;
@@ -30,12 +31,6 @@ function parseExternalReference(value: string | null | undefined) {
   return { product, userId, packageId };
 }
 
-function mapPreapprovalStatus(status: string | null | undefined) {
-  if (status === 'authorized') return 'active';
-  if (status === 'paused') return 'past_due';
-  if (status === 'cancelled') return 'cancelled';
-  return 'pending';
-}
 
 function addDays(date: Date, days: number) {
   const next = new Date(date);
@@ -159,45 +154,15 @@ async function syncProfessionalSubscription({
   planId: ProfessionalPlanId;
   userId: string;
 }) {
-  const activeResult = await activateProfessionalProfile({ planId, userId });
-
-  if ('error' in activeResult) {
-    return activeResult;
+  // Authorization alone does not prove a successful payment.
+  if (preapproval.status === 'cancelled') {
+    const {data,error} = await createAdminClient().from('professional_plan_subscriptions')
+      .select('user_id').eq('user_id',userId).eq('plan_id',planId).eq('provider_subscription_id',preapproval.id).maybeSingle();
+    if (error || (data && !await recordCancellation(userId,preapproval.id))) {
+      return {error:'Falha ao registrar cancelamento',status:500};
+    }
   }
-
-  const now = new Date().toISOString();
-  const status = mapPreapprovalStatus(preapproval.status);
-  const billingMode = preapproval.metadata?.billing_mode === 'launch_offer' ? 'launch_offer' : 'standard_subscription';
-  await activeResult.supabase.from('professional_plan_subscriptions').upsert(
-    {
-      user_id: userId,
-      plan_id: planId,
-      status,
-      provider: 'mercadopago',
-      provider_subscription_id: String(preapproval.id),
-      price: activeResult.selectedPlan.price,
-      billing_mode: billingMode,
-      monthly_price: activeResult.selectedPlan.price,
-      subscription_status: status,
-      subscription_started_at: status === 'active' ? now : null,
-      metadata: {
-        product: 'professional_plan',
-        billing_mode: billingMode,
-        preapproval_status: preapproval.status,
-        reason: preapproval.reason,
-        payer_email: preapproval.payer_email
-      },
-      updated_at: now,
-      ...(status === 'cancelled' ? { cancelled_at: now } : {})
-    },
-    { onConflict: 'user_id' }
-  );
-
-  if (status === 'cancelled') {
-    await applyProfessionalPlanLoss(userId);
-  }
-
-  return { ok: true, publicSlug: activeResult.publicSlug };
+  return {ok:true, publicSlug:null};
 }
 
 async function activateProfessionalPlan({
@@ -211,45 +176,33 @@ async function activateProfessionalPlan({
   subscriptionId?: string | null;
   userId: string;
 }) {
-  const activeResult = await activateProfessionalProfile({ planId, userId });
-
-  if ('error' in activeResult) {
-    return activeResult;
+  const db = createAdminClient();
+  const {data:row,error} = await db.from('professional_plan_subscriptions').select('*')
+    .eq('user_id',userId).eq('plan_id',planId).maybeSingle();
+  if (error) return {error:error.message,status:500};
+  const plan = getProfessionalPlan(planId);
+  const approved = Date.parse(payment.date_approved);
+  const ignored = {ok:true,publicSlug:null};
+  if (!row || !plan || !subscriptionId || row.provider_subscription_id !== String(subscriptionId) ||
+      payment.currency_id !== 'BRL' || Number(payment.transaction_amount) !== plan.price ||
+      !Number.isFinite(approved) || approved < Date.parse(row.current_period_started_at) ||
+      (row.status === 'cancelled' && approved > Date.parse(row.cancelled_at))) return ignored;
+  const end = paidUntil(payment.date_approved);
+  if (Date.parse(end) <= Date.now()) return ignored;
+  if (row.provider_payment_id !== String(payment.id)) {
+    const cancelled = row.status === 'cancelled';
+    const status = cancelled ? 'cancelled' : 'active';
+    const {error:saveError} = await db.from('professional_plan_subscriptions').update({
+      status,subscription_status:status,provider_payment_id:String(payment.id),
+      current_period_started_at:payment.date_approved,current_period_ends_at:end,
+      subscription_started_at:row.subscription_started_at || payment.date_approved,
+      metadata:{...row.metadata,expire_paid_access:cancelled},updated_at:new Date().toISOString()
+    }).eq('user_id',userId).eq('updated_at',row.updated_at).select('user_id').single();
+    if (saveError) return {error:saveError.message,status:500};
   }
-
-  const selectedPlan = activeResult.selectedPlan;
-  const supabase = activeResult.supabase;
-  const now = new Date();
-  const billingMode = payment.metadata?.billing_mode === 'launch_offer' ? 'launch_offer' : 'standard_subscription';
-
-  await supabase.from('professional_plan_subscriptions').upsert(
-    {
-      user_id: userId,
-      plan_id: planId,
-      status: 'active',
-      provider: 'mercadopago',
-      provider_payment_id: String(payment.id),
-      provider_subscription_id: subscriptionId ? String(subscriptionId) : undefined,
-      price: selectedPlan.price,
-      billing_mode: billingMode,
-      monthly_price: selectedPlan.price,
-      subscription_status: 'active',
-      subscription_started_at: now.toISOString(),
-      current_period_started_at: now.toISOString(),
-      current_period_ends_at: addDays(now, 30).toISOString(),
-      metadata: {
-        product: 'professional_plan',
-        billing_mode: billingMode,
-        payment_method: payment.payment_method_id,
-        status: payment.status,
-        monthly_price: selectedPlan.price,
-        subscription_started_at: now.toISOString(),
-        subscription_id: subscriptionId ?? null
-      },
-      updated_at: now.toISOString()
-    },
-    { onConflict: 'user_id' }
-  );
+  const activeResult = await activateProfessionalProfile({planId,userId});
+  if ('error' in activeResult) return activeResult;
+  const {selectedPlan,supabase} = activeResult;
 
   const { error: creditsError } = await supabase.rpc('grant_ai_credits', {
     p_user_id: userId,
@@ -515,7 +468,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, publicSlug: result.publicSlug, type: eventType });
   }
 
-  const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${resourceId}`, {
+  let paymentId = resourceId;
+  let invoiceSubscription: string | undefined;
+  if (eventType === 'subscription_authorized_payment') {
+    const response = await fetch('https://api.mercadopago.com/authorized_payments/'+encodeURIComponent(resourceId),
+      {headers:{Authorization:'Bearer '+accessToken},cache:'no-store'});
+    if (!response.ok) return NextResponse.json({error:'Falha ao consultar cobrança'},{status:502});
+    const invoice = await response.json();
+    if (!invoice.payment?.id) return NextResponse.json({ignored:true});
+    paymentId = String(invoice.payment.id);
+    invoiceSubscription = invoice.preapproval_id;
+  }
+  const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`
     }
@@ -536,7 +500,7 @@ export async function POST(request: Request) {
   const packageId = payment.metadata?.package_id ?? reference?.packageId;
   let planId = payment.metadata?.plan_id ?? reference?.packageId;
   let userId = payment.metadata?.user_id ?? reference?.userId;
-  const subscriptionId =
+  const subscriptionId = invoiceSubscription ||
     payment.metadata?.preapproval_id ||
     payment.metadata?.subscription_id ||
     payment.preapproval_id ||

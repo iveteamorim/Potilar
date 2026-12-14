@@ -76,6 +76,23 @@ export async function POST(request: Request) {
   const billingMode = resolveProfessionalBillingMode(process.env.PROFESSIONAL_BILLING_MODE);
 
   if (billingMode === 'standard_subscription') {
+    const db = createAdminClient();
+    const table = () => db.from('professional_plan_subscriptions');
+    const {data:previous,error} = await table().select('*').eq('user_id',user.id).maybeSingle();
+    const conflict = () => NextResponse.json({error:'Gerencie sua assinatura em Minha conta.'},{status:409});
+    if (error) return NextResponse.json({error:'Falha ao consultar assinatura.'},{status:503});
+    if (previous?.status === 'pending' && previous.provider_subscription_id) {
+      if (previous.plan_id !== planId) return conflict();
+      const existing = await fetch('https://api.mercadopago.com/preapproval/'+encodeURIComponent(previous.provider_subscription_id),
+        {headers:{Authorization:'Bearer '+accessToken},cache:'no-store'});
+      const pending = await existing.json();
+      if (!existing.ok || pending.status !== 'pending' || !pending.init_point ||
+          pending.external_reference !== 'professional_plan:'+user.id+':'+planId ||
+          Number(pending.auto_recurring?.transaction_amount) !== selectedPlan.price) return conflict();
+      return NextResponse.json({id:pending.id,billingMode,initPoint:pending.init_point,sandboxInitPoint:pending.sandbox_init_point});
+    }
+    if (previous && (previous.status !== 'cancelled' || previous.metadata?.expire_paid_access ||
+        Date.parse(previous.current_period_ends_at) > Date.now())) return conflict();
     const response = await fetch('https://api.mercadopago.com/preapproval', {
       method: 'POST',
       headers: {
@@ -110,10 +127,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: data.message ?? 'Nao foi possivel criar a assinatura.' }, { status: 502 });
     }
 
-    try {
-      const adminSupabase = createAdminClient();
-      await adminSupabase.from('professional_plan_subscriptions').upsert(
-        {
+    if (!data.id || !data.init_point) return NextResponse.json({error:'Checkout indisponível.'},{status:502});
+    const pendingRow = {
+          cancelled_at:null, current_period_started_at:null, current_period_ends_at:null, provider_payment_id:null,
           user_id: user.id,
           plan_id: planId,
           status: 'pending',
@@ -131,12 +147,12 @@ export async function POST(request: Request) {
             init_point_created: true
           },
           updated_at: new Date().toISOString()
-        },
-        { onConflict: 'user_id' }
-      );
-    } catch {
-      // O webhook confirma a assinatura; este registro inicial e apenas conveniencia.
-    }
+    };
+    const save = previous
+      ? table().update(pendingRow).eq('user_id',user.id).eq('updated_at',previous.updated_at)
+      : table().insert(pendingRow);
+    const saved = await save.select('user_id').single();
+    if (saved.error) return NextResponse.json({error:'Falha ao registrar assinatura.'},{status:503});
 
     return NextResponse.json({
       id: data.id,
