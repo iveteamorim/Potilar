@@ -1,4 +1,4 @@
-import { NotificationBadge } from '@/components/BrokerCounts';
+import { BrokerBadge } from '@/components/BrokerCounts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
@@ -43,7 +43,8 @@ export default function ProfessionalDashboard({
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   <span className="min-w-0 flex-1">{label}</span>
-                  {href === '/mi-cuenta/notificacoes' && <NotificationBadge />}
+                  {href === '/mi-cuenta/notificacoes' && <BrokerBadge kind="notifications" />}
+                  {href === '/mi-cuenta/mensagens' && <BrokerBadge kind="messages" />}
                   {kind === 'ai' && (
                     <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-ocean-800 shadow-sm dark:bg-slate-900">
                       {aiCreditBalance}

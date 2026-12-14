@@ -39,13 +39,14 @@ export function BrokerCounts({ children, unreadNotifications, unreadMessages, pe
   return <Counts.Provider value={{ notifications: notificationCount, messages: counts.messages }}>{children}</Counts.Provider>;
 }
 
-export function NotificationBadge() {
-  const { notifications } = useBrokerCounts();
-  if (!notifications) return null;
+export function BrokerBadge({ kind }: { kind: 'notifications' | 'messages' }) {
+  const count = useBrokerCounts()[kind];
+  if (!count) return null;
+  const label = kind === 'messages' ? 'mensagens não lidas' : 'notificações pendentes';
   return (
     <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-700 px-1.5 text-xs font-bold text-white"
-      aria-label={notifications + ' notificações pendentes'}>
-      {notifications > 99 ? '99+' : notifications}
+      aria-label={count + ' ' + label}>
+      {count > 99 ? '99+' : count}
     </span>
   );
 }
