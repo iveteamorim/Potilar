@@ -210,7 +210,7 @@ export default function PropertyCard({
       ? 'relative h-48 w-full overflow-hidden rounded-lg bg-sand-50 md:col-start-1 md:h-full md:min-h-[12rem] dark:bg-slate-950'
       : 'relative h-48 w-full overflow-hidden md:col-start-1 md:h-full md:min-h-[17rem] md:rounded-r-xl'
     : isCompact
-      ? 'relative aspect-[8/5] w-full shrink-0 overflow-hidden'
+      ? 'relative h-[clamp(11rem,56vw,13.5rem)] w-full grow shrink-0 overflow-hidden'
       : 'relative h-60 w-full overflow-hidden lg:h-64';
   const favoriteButtonClassName = isCompact
     ? 'h-8 w-8 shadow-md'
@@ -223,7 +223,7 @@ export default function PropertyCard({
     : isHorizontal
       ? 'gap-2.5 px-4 pb-5 pt-2 md:px-6 md:pt-3'
     : isCompact
-      ? 'gap-1.5 p-3'
+      ? 'gap-1.5 px-3 pt-3 pb-2'
       : 'gap-3 p-5';
   const titleClassName = isPanelCard
     ? 'text-lg md:text-xl'
@@ -544,7 +544,7 @@ export default function PropertyCard({
   const content = (
     <>
       {imageBlock}
-      <div className={`flex flex-1 flex-col ${bodyPaddingClassName}`}>{detailsBlock}</div>
+      <div className={`flex flex-col ${isCompact ? 'shrink-0' : 'flex-1'} ${bodyPaddingClassName}`}>{detailsBlock}</div>
     </>
   );
 

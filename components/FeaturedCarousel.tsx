@@ -37,7 +37,10 @@ export default function FeaturedCarousel({ items }: { items: Property[] }) {
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    const step = Math.min(scroller.clientWidth * 0.85, 280);
+    const [first, second] = scroller.children;
+    const step = first && second
+      ? second.getBoundingClientRect().left - first.getBoundingClientRect().left
+      : scroller.clientWidth;
     scroller.scrollBy({
       left: direction === 'right' ? step : -step,
       behavior: 'smooth'
@@ -51,7 +54,7 @@ export default function FeaturedCarousel({ items }: { items: Property[] }) {
         className="mt-6 flex snap-x gap-2.5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map((property) => (
-          <div key={property.id} className="flex w-[68vw] max-w-[258px] shrink-0 snap-start self-stretch sm:w-[248px]">
+          <div key={property.id} className="flex w-[78vw] max-w-[288px] shrink-0 snap-start self-stretch sm:w-[288px]">
             <PropertyCard property={property} variant="compact" />
           </div>
         ))}
