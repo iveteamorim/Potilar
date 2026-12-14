@@ -23,6 +23,7 @@ export default async function ProfessionalPlanCards({ contactHref }: { contactHr
         {cards.map(({ id, range, benefits }) => {
           const plan = PLANS.professional[id];
           const recommended = id === 'imobiliaria';
+          const buttonClass = `w-full rounded-xl px-3 py-3 text-center text-sm font-bold text-white transition disabled:opacity-60 ${recommended ? 'bg-green-700 hover:bg-green-800' : 'bg-ocean-700 hover:bg-ocean-800'}`;
           const name = 'Profissional ' + plan.listingLimit;
           return (
             <article key={id} className={`relative flex flex-col rounded-3xl border bg-white p-6 shadow-sm dark:bg-slate-900 ${recommended ? 'border-green-600 ring-1 ring-green-600' : 'border-sand-200 dark:border-slate-700'}`}>
@@ -43,12 +44,12 @@ export default async function ProfessionalPlanCards({ contactHref }: { contactHr
                 ))}
               </ul>
               {type && !isPlanAllowedForAccount(type, id) ? (
-                <Link href={contactHref} className="rounded-xl border border-ocean-600 px-3 py-3 text-center text-sm font-bold text-ocean-700 hover:underline dark:text-ocean-200">
+                <Link href={contactHref} className={buttonClass}>
                   Consultar {name}
                 </Link>
               ) : (
               <ProfessionalPlanCheckoutButton planId={id} fallbackHref={contactHref} showRepeatIcon={false} showArrow={false}
-                className={`w-full rounded-xl px-3 py-3 text-sm font-bold text-white transition disabled:opacity-60 ${recommended ? 'bg-green-700 hover:bg-green-800' : 'bg-ocean-700 hover:bg-ocean-800'}`}>
+                className={buttonClass}>
                 {'Assinar ' + name}
               </ProfessionalPlanCheckoutButton>
               )}

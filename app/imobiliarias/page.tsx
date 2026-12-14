@@ -3,12 +3,11 @@ import Link from 'next/link';
 import {
   ArrowRight,
   Building2,
-  Info,
   MapPin,
   Megaphone,
   ShieldCheck
 } from 'lucide-react';
-import ProfessionalPlanCards from '@/components/ProfessionalPlanCards';
+import ProfessionalPlansSection from '@/components/ProfessionalPlansSection';
 import { getFreeActiveLimit } from '@/lib/listingCapacity';
 
 export const metadata: Metadata = {
@@ -20,7 +19,6 @@ export const metadata: Metadata = {
   }
 };
 
-const contactHref = '/contato';
 
 const benefits = [
   { title: 'Página própria', text: 'Uma vitrine profissional para reunir sua marca e seus imóveis em um só lugar.', Icon: Building2 },
@@ -47,7 +45,7 @@ const faqItems = [
 
 export default function ImobiliariasPage() {
   return (
-    <main className="section-padding bg-slate-50 dark:bg-slate-950">
+    <main className="section-padding bg-white dark:bg-slate-950">
       <div className="mx-auto max-w-7xl space-y-12">
         <section className="rounded-[2rem] border border-ocean-900 bg-ocean-900 p-6 text-white shadow-soft md:p-8 lg:px-10 lg:py-9">
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-center">
@@ -99,29 +97,7 @@ export default function ImobiliariasPage() {
           </div>
         </section>
 
-        <section id="planos-profissionais" className="rounded-[2rem] bg-ocean-900 p-5 text-white shadow-soft sm:p-6 md:p-8">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <h2 className="font-display text-4xl text-white md:text-5xl">Planos</h2>
-              <div className="mt-3 space-y-1 text-sm leading-6 text-ocean-50 sm:text-base">
-                <p>Compare as vagas incluídas e a mensalidade de cada plano.</p>
-              </div>
-            </div>
-            <Link href="/planos" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-ocean-200 hover:text-white">
-              Ver detalhes dos planos
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="mt-8">
-            <ProfessionalPlanCards contactHref={contactHref} />
-          </div>
-
-          <div className="mt-6 flex items-start gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-6 text-ocean-50 ring-1 ring-white/10">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-ocean-200" aria-hidden="true" />
-            <p>A cota grátis faz parte do produto. Sem fidelidade. Cancele o plano quando quiser.</p>
-          </div>
-        </section>
+        <ProfessionalPlansSection id="planos-profissionais" />
 
         <section className="grid gap-4 md:grid-cols-3">
           {faqItems.map((item) => (
