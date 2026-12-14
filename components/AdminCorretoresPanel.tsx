@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormStatus } from 'react-dom';
@@ -252,6 +253,9 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                   <p className="text-sm font-semibold text-ocean-700">
                     {broker.accountType === 'imobiliaria' ? 'Imobiliária' : broker.accountType === 'corretor' ? 'Corretor' : broker.accountType === 'particular' ? 'Particular' : 'Sem perfil'}
                   </p>
+                  {['corretor','imobiliaria'].includes(broker.accountType || '') && (
+                    <Link href={'/admin/vincular-xml?owner='+broker.id} className="block text-sm font-semibold text-ocean-700 underline">Vincular anúncios existentes ao XML</Link>
+                  )}
                   {broker.canRestore && <button type="button" className="text-sm font-semibold underline" disabled={!!busy}
                     onClick={async () => {
                       setBusy(broker.id);

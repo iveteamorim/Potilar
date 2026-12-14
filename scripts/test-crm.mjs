@@ -41,3 +41,35 @@ for (const host of [
 ])
   assert.throws(() => checkedUrl('https://' + host));
 console.log('CRM XML checks passed');
+
+import { comparePortfolio, confirmPairs } from '../lib/crmLinks.ts';
+const csv = { ...row.values, id: 'original', status: 'approved', price: 100 };
+const entry = { ...row, key: id };
+const review = comparePortfolio(
+  [csv, { ...csv, id: 'other' }, { ...csv, id: 'hidden', status: 'paused' }],
+  [entry],
+  {},
+);
+assert.equal(review.homes.length, 2);
+assert.deepEqual(review.homes[0].suggestions, [id]);
+const links = confirmPairs(review, [['original', id]], {});
+assert.equal(links[id], 'original');
+assert.throws(() =>
+  confirmPairs(
+    review,
+    [
+      ['other', id],
+      ['original', id],
+    ],
+    {},
+  ),
+);
+assert.throws(() => confirmPairs(review, [['hidden', id]], {}));
+assert.throws(() => confirmPairs(review, [['original', 'unseen']], {}));
+assert.throws(() => confirmPairs(review, [['original', id]], { old: 'original' }));
+assert.throws(() => confirmPairs(review, [], {}));
+assert.equal(comparePortfolio([csv], [entry], links).options.length, 0);
+assert.equal(comparePortfolio([{ ...csv, id }], [entry], {}).options.length, 0);
+assert.equal(comparePortfolio([csv], [entry], links).homes.length, 0);
+assert.deepEqual(crmPatch(csv, true, row.values), { status: 'paused' });
+console.log('CSV to XML linking checks passed');

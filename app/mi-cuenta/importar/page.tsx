@@ -143,6 +143,7 @@ export default async function ImportarPage({
           {feed===undefined ? <p role="alert">{getErrorMessage('xml_storage')}</p> : feed ? (
             <div className="space-y-3">
               <h2 className="text-lg font-bold">XML conectado · {feed.host}</h2>
+              {feed.linkedOnly && <p>Somente anúncios vinculados serão atualizados. Novos imóveis não serão importados automaticamente.</p>}
               <p>Sincronização a cada 6 horas. Última tentativa em {new Date(feed.at).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'})} (RN).</p>
               <p role="status" className={feed.error?'text-red-600':'font-semibold'}>{feed.error?getErrorMessage(feed.message):feed.message}</p>
               <form action={manageXml} className="flex flex-wrap gap-4">
