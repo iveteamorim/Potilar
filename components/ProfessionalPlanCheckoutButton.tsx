@@ -28,7 +28,13 @@ export default function ProfessionalPlanCheckoutButton({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  const [needsAccount, setNeedsAccount] = useState(false);
+  const accountType = planId === 'corretor' ? 'corretor' : 'imobiliaria';
+  const next = encodeURIComponent('/planos?plan=' + planId + '#planos');
+  const signupHref = '/login?mode=signup&account=' + accountType + '&plan=' + planId + '&next=' + next;
+
   async function handleClick() {
+    setNeedsAccount(false);
     setLoading(true);
     setMessage('');
 
@@ -41,9 +47,13 @@ export default function ProfessionalPlanCheckoutButton({
       const payload = await response.json();
 
       if (response.status === 401 || ((response.status === 400 || response.status === 403) && !showMessage)) {
-        const accountType = planId === 'corretor' ? 'corretor' : 'imobiliaria';
-        const next = `/planos?plan=${encodeURIComponent(planId)}#planos`;
-        window.location.href = `/login?mode=signup&account=${accountType}&plan=${encodeURIComponent(planId)}&next=${encodeURIComponent(next)}`;
+        window.location.href = signupHref;
+        return;
+      }
+
+      if (response.status === 403) {
+        setNeedsAccount(true);
+        setMessage('Para assinar este plano, entre com uma conta de ' + (accountType === 'corretor' ? 'corretor' : 'imobiliária') + '.');
         return;
       }
 
@@ -80,11 +90,11 @@ export default function ProfessionalPlanCheckoutButton({
         {showArrow ? <ArrowRight className="h-4 w-4" /> : null}
       </button>
       {showMessage && message && (
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <p role="status" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
           {message}{' '}
-          <a href={fallbackHref} target="_blank" rel="noreferrer" className="text-ocean-700 underline">
+          {needsAccount ? <a href={signupHref} className="text-ocean-700 underline dark:text-ocean-200">Entrar ou criar conta</a> : <a href={fallbackHref} target="_blank" rel="noreferrer" className="text-ocean-700 underline">
             Falar com a Potilar
-          </a>
+          </a>}
         </p>
       )}
     </div>

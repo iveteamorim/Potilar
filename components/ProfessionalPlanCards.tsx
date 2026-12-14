@@ -1,8 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, Check, Layers } from 'lucide-react';
 import ProfessionalPlanCheckoutButton from '@/components/ProfessionalPlanCheckoutButton';
-import { createClient } from '@/lib/supabase/server';
-import { isPlanAllowedForAccount } from '@/lib/listingCapacity';
 import { PLANS, formatPlanPrice } from '@/lib/plans';
 
 const cards = [
@@ -11,12 +9,7 @@ const cards = [
   { id: 'plus', range: '49 a 80', benefits: ['Página em destaque', '3 destaques por mês', 'Suporte prioritário'] }
 ] as const;
 
-export default async function ProfessionalPlanCards({ contactHref }: { contactHref: string }) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const profile = user ? (await supabase.from('profiles').select('account_type').eq('id', user.id).maybeSingle()).data : null;
-  const type = profile?.account_type;
-
+export default function ProfessionalPlanCards({ contactHref }: { contactHref: string }) {
   return (
     <div className="space-y-5 text-slate-950 dark:text-white">
       <div className="grid gap-5 lg:grid-cols-3">
@@ -43,16 +36,10 @@ export default async function ProfessionalPlanCards({ contactHref }: { contactHr
                   <li key={text} className="flex items-start gap-2"><Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />{text}</li>
                 ))}
               </ul>
-              {type && !isPlanAllowedForAccount(type, id) ? (
-                <Link href={contactHref} className={buttonClass}>
-                  Consultar {name}
-                </Link>
-              ) : (
               <ProfessionalPlanCheckoutButton planId={id} fallbackHref={contactHref} showRepeatIcon={false} showArrow={false}
                 className={buttonClass}>
                 {'Assinar ' + name}
               </ProfessionalPlanCheckoutButton>
-              )}
             </article>
           );
         })}

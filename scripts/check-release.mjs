@@ -35,6 +35,8 @@ check('app/admin/actions.ts', 'approvePendingListings', ".lte('updated_at', snap
 check('app/admin/buscas/page.tsx', 'search_details', 'describeSearch(');
 check('lib/searchEvents.server.ts', 'search_details: searchDetails(params)');
 check('components/ProfessionalPlansSection.tsx', 'href="/login?mode=signup"', 'Começar grátis');
+check('components/ProfessionalPlanCards.tsx', 'ProfessionalPlanCheckoutButton planId={id}', "'Assinar ' + name");
+assert.ok(!readFileSync('components/ProfessionalPlanCards.tsx', 'utf8').includes('Consultar {name}'));
 if (process.argv.includes('--compiled')) {
   const paths = JSON.parse(readFileSync('.next/server/app-paths-manifest.json', 'utf8'));
   for (const path of routes) assert.ok(paths[path], 'Missing compiled route ' + path);
