@@ -24,18 +24,22 @@ export async function POST(request: Request) {
   const selectedPlan = getProfessionalPlan(String(body.planId ?? ''));
 
   if (!selectedPlan) {
-    return NextResponse.json({ error: 'Plano profissional invalido.' }, { status: 400 });
+    return NextResponse.json({ code: 'invalid_plan', error: 'Escolha um plano válido.' }, { status: 400 });
   }
 
   if (!user.email) {
-    return NextResponse.json({ error: 'Sua conta precisa ter um email para ativar um plano.' }, { status: 400 });
+    return NextResponse.json({ code: 'missing_email', error: 'Sua conta precisa de um e-mail para ativar um plano.' }, { status: 400 });
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('account_type,advertiser_document,creci')
     .eq('id', user.id)
     .maybeSingle();
+
+  if (profileError || !profile) {
+    return NextResponse.json({ code: 'profile_unavailable', error: 'Não foi possível consultar seu perfil. Tente novamente.' }, { status: 503 });
+  }
 
   if (!isPlanAllowedForAccount(profile?.account_type, selectedPlan.id)) {
     return NextResponse.json(
@@ -51,18 +55,17 @@ export async function POST(request: Request) {
     );
   }
 
-  if (profile?.account_type === 'imobiliaria') {
-    const documentDigits = String(profile.advertiser_document ?? '').replace(/\D/g, '');
-    if (documentDigits.length !== 14 || String(profile.creci ?? '').trim().length < 3) {
-      return NextResponse.json({ error: 'Imobiliária precisa de CNPJ e CRECI PJ válidos.' }, { status: 400 });
-    }
+  const agency = profile.account_type === 'imobiliaria';
+  const missing = [];
+  if (String(profile.advertiser_document ?? '').replace(/[^0-9]/g, '').length !== (agency ? 14 : 11)) {
+    missing.push(agency ? 'CNPJ' : 'CPF');
   }
-
-  if (profile?.account_type === 'corretor') {
-    const documentDigits = String(profile.advertiser_document ?? '').replace(/\D/g, '');
-    if (documentDigits.length !== 11 || String(profile.creci ?? '').trim().length < 3) {
-      return NextResponse.json({ error: 'Corretor precisa de CPF e CRECI PF válidos.' }, { status: 400 });
-    }
+  if (String(profile.creci ?? '').trim().length < 3) missing.push(agency ? 'CRECI PJ' : 'CRECI PF');
+  if (missing.length) {
+    return NextResponse.json({
+      code: 'documents',
+      error: 'Para assinar, preencha ou corrija ' + missing.join(' e ') + ' em Dados da conta.'
+    }, { status: 400 });
   }
 
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
