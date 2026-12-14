@@ -36,7 +36,7 @@ export default function ProfessionalPlanCards({ contactHref }: { contactHref: st
                   <li key={text} className="flex items-start gap-2"><Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />{text}</li>
                 ))}
               </ul>
-              <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">Cobrança mensal automática. Sem fidelidade. Cancele quando quiser.</p>
+              <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">Sem fidelidade. Cancele quando quiser.</p>
               <ProfessionalPlanCheckoutButton planId={id} fallbackHref={contactHref} showRepeatIcon={false} showArrow={false}
                 className={buttonClass}>
                 {'Assinar ' + name}
