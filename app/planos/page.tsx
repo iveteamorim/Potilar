@@ -53,12 +53,6 @@ const particularPlans = [
 
 const comparison = [
   [
-    'Conta gratuita',
-    `Até ${getFreeActiveLimit('corretor')} imóveis grátis`,
-    `Até ${getFreeActiveLimit('imobiliaria')} imóveis grátis`,
-    `Até ${getFreeActiveLimit('imobiliaria')} imóveis grátis`
-  ],
-  [
     'Mensalidade',
     `${formatPlanPrice(PLANS.professional.corretor.price)} /mês`,
     `${formatPlanPrice(PLANS.professional.imobiliaria.price)} /mês`,
