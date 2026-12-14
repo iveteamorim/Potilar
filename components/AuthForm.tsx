@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Heart, Home, Layers } from 'lucide-react';
 import { BASE_URL } from '@/lib/config';
 import { cleanPhoneDigits, formatContactPhoneInput, isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 import { getFreeActiveLimit } from '@/lib/listingCapacity';
@@ -484,6 +484,26 @@ export default function AuthForm() {
   }
 
   return (
+    <>
+    <div className="hidden pt-5 text-[#081D40] dark:text-white desktop:block">
+      <h1 className="font-display text-[clamp(1.875rem,2.7vw,2.25rem)] font-semibold leading-tight">
+        {isRecovery ? 'Redefina sua senha' : mode === 'signup' ? 'Crie sua conta na PotiLar' : 'Entre na sua conta PotiLar'}
+      </h1>
+      <ul className="mt-16 grid gap-12 xl:mt-20 xl:gap-14">
+        {([
+          [Heart, 'Salve seus imóveis favoritos'],
+          [Home, 'Publique imóveis grátis'],
+          [Layers, 'Gerencie seus anúncios em um só lugar']
+        ] as const).map(([Icon, label]) => (
+          <li key={label} className="flex items-center gap-5 text-xl font-medium leading-snug tracking-tight xl:text-[1.375rem]">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-sky-50 dark:bg-ocean-900 xl:h-[68px] xl:w-[68px]">
+              <Icon aria-hidden="true" className="h-9 w-9" strokeWidth={1.4} />
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
     <div className="space-y-3 rounded-[2rem] border border-sand-300/90 bg-white p-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] ring-1 ring-white/80 sm:space-y-4 sm:p-6 desktop:p-7 dark:border-slate-700 dark:bg-slate-900 dark:ring-slate-800">
       <div className="grid grid-cols-2 border-b border-sand-200 text-sm font-semibold dark:border-slate-800">
         <button type="button" onClick={() => setMode('login')} disabled={isRecovery} className={`border-b-2 px-3 py-2.5 transition sm:px-4 sm:py-3 ${mode === 'login' ? 'border-ocean-600 text-ocean-700' : 'border-transparent text-slate-500 hover:text-slate-800'} disabled:cursor-not-allowed disabled:opacity-60`}>
@@ -514,7 +534,7 @@ export default function AuthForm() {
                 <input
                   value={phone}
                   onChange={(event) => setPhone(formatContactPhoneInput(event.target.value))}
-                  placeholder="+55 84 96972-4141"
+                  placeholder="Telefone"
                   inputMode="tel"
                   maxLength={20}
                   className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm dark:bg-slate-900 ${
@@ -704,7 +724,7 @@ export default function AuthForm() {
           : isRecovery
             ? 'Guardar nova senha'
             : mode === 'signup'
-              ? 'Começar grátis'
+              ? 'Criar conta grátis'
               : 'Entrar'}
       </button>
 
@@ -719,5 +739,6 @@ export default function AuthForm() {
         </button>
       )}
     </div>
+    </>
   );
 }
