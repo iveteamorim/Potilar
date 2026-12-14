@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Home, LayoutGrid, Mail, Menu, MessageCircle, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
-export default function MobileBrokerNavigation({ firstName, photoUrl, profilePath, menuItems, aiCreditBalance, unreadNotifications, pendingDocuments, unreadMessages }: {
+export default function MobileBrokerNavigation({ firstName, photoUrl, profilePath, menuItems, aiCreditBalance, unreadNotifications, pendingDocuments, pendingXml, unreadMessages }: {
   firstName: string;
   photoUrl: string | null;
   profilePath: string;
@@ -14,6 +14,7 @@ export default function MobileBrokerNavigation({ firstName, photoUrl, profilePat
   aiCreditBalance: number;
   unreadNotifications: number;
   pendingDocuments: boolean;
+  pendingXml: boolean;
   unreadMessages: number;
 }) {
   const pathname = usePathname();
@@ -87,7 +88,7 @@ export default function MobileBrokerNavigation({ firstName, photoUrl, profilePat
       window.removeEventListener('focus', refreshCounts);
     };
   }, [pathname, searchParams, counts.notifications, unreadMessages]);
-  const notificationCount = counts.notifications + Number(pendingDocuments);
+  const notificationCount = counts.notifications + Number(pendingDocuments) + Number(pendingXml);
   const section = searchParams.get('secao');
   const overview = pathname === '/mi-cuenta' && !section;
   const listingSection = (pathname === '/mi-cuenta' && section === 'anuncios') || pathname.startsWith('/mi-cuenta/editar/');

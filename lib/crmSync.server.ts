@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createHash } from 'node:crypto';
 import { comparePortfolio, confirmPairs, type Links } from './crmLinks';
 import { createAdminClient } from './supabase/admin';
@@ -38,6 +39,32 @@ async function write(owner: string, feed: Feed) {
     cacheControl: '0',
   });
   if (error) throw Error('xml_storage');
+}
+
+const manualPath = (owner: string) => 'manual/' + owner;
+
+export const needsXmlNotice = cache(async (owner: string, type?: string | null) => {
+  if (type !== 'corretor' && type !== 'imobiliaria') return false;
+  try {
+    if (!(await ready())) return true;
+    const [feeds, manual] = await Promise.all([
+      store().list('feeds', { search: owner }),
+      store().list('manual', { search: owner }),
+    ]);
+    if (feeds.error || manual.error) return false;
+    return !feeds.data.some(f => f.name === owner + '.json') && !manual.data.some(f => f.name === owner);
+  } catch {
+    return false;
+  }
+});
+
+export async function markManual(owner: string) {
+  await ready(true);
+  await locked(owner, async () => {
+    if (await read(owner)) return;
+    const { error } = await store().upload(manualPath(owner), Buffer.from('1'), { upsert: true });
+    if (error) throw Error('xml_storage');
+  });
 }
 
 export async function feedSummary(owner: string) {
@@ -170,7 +197,7 @@ export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disc
   return locked(owner, async () => {
     const files = store();
     if (action === 'disconnect') {
-      if ((await files.remove([path(owner)])).error) throw Error('xml_storage');
+      if ((await files.remove([path(owner), manualPath(owner)])).error) throw Error('xml_storage');
       return;
     }
     const current = await read(owner);

@@ -1,3 +1,4 @@
+import { needsXmlNotice } from '@/lib/crmSync.server';
 import { Suspense, type ReactNode } from 'react';
 import { CreditCard, FileSpreadsheet, Globe2, Home, MessageCircle, Pencil, Sparkles } from 'lucide-react';
 import MobileBrokerNavigation from '@/components/MobileBrokerNavigation';
@@ -29,10 +30,11 @@ export default async function AccountLayout({ children }: { children: ReactNode 
 
   const displayName = profile.company_name || portfolio?.display_name || profile.full_name || 'Corretor';
   const publicPath = getPublicProfilePath(portfolio?.slug || profile.public_slug || buildProfessionalProfileSlug(profile, user.id));
-  const [{ data: balance }, { data: notifications }, pendingDocuments] = await Promise.all([
+  const [{ data: balance }, { data: notifications }, pendingDocuments, pendingXml] = await Promise.all([
     supabase.rpc('get_ai_credit_balance'),
     supabase.rpc('get_broker_notifications', { p_limit: 0 }),
-    hasProfessionalDocumentNotice(user, profile)
+    hasProfessionalDocumentNotice(user, profile),
+    needsXmlNotice(user.id, profile.account_type)
   ]);
   const profilePath = portfolio ? '/mi-cuenta/perfil#documentos' : '/mi-cuenta/perfil';
   const menu = [
@@ -55,6 +57,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
         aiCreditBalance={Number(balance ?? 0)}
         unreadNotifications={Number(notifications?.unread ?? 0)}
         pendingDocuments={pendingDocuments}
+        pendingXml={pendingXml}
         unreadMessages={Number(notifications?.unread_messages ?? 0)}
         menuItems={menu.filter(([, href]) => !portfolio || !['/mi-cuenta/importar', '/mi-cuenta/creditos', '/mi-cuenta?secao=perfil-publico'].includes(href))
           .map(([label, href, Icon, kind]) => ({ label, href, kind, icon: <Icon aria-hidden="true" className="h-5 w-5 shrink-0" /> }))}

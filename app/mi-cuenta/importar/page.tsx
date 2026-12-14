@@ -48,7 +48,7 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
 export default async function ImportarPage({
   searchParams
 }: {
-  searchParams?: { repaired?: string; unchanged?: string; available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string };
+  searchParams?: { conectar?: string; repaired?: string; unchanged?: string; available?: string; error?: string; limit?: string; skipped?: string; success?: string; request?: string; source?: string };
 }) {
   const supabase = createClient();
   const {
@@ -162,7 +162,7 @@ export default async function ImportarPage({
                 </p>
               </div>
               {!isPortal && <div className="space-y-1">
-                <label className="flex items-center gap-2 font-semibold"><input type="checkbox" name="action" value="connect" />Sincronizar automaticamente a cada 6 horas</label>
+                <label className="flex items-center gap-2 font-semibold"><input type="checkbox" defaultChecked={searchParams?.conectar === '1'} name="action" value="connect" />Sincronizar automaticamente a cada 6 horas</label>
                 <p className="text-sm">Use códigos únicos no XML. Novos imóveis vão para revisão dentro da sua cota. Atualizamos preços e fotos e pausamos anúncios vendidos, alugados ou retirados pelo CRM. Anúncios antigos não são vinculados automaticamente.</p>
               </div>}
               <div className="flex flex-col gap-3 sm:flex-row">

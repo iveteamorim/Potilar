@@ -2,7 +2,8 @@
 import { hasProfessionalDocumentNotice } from '@/lib/professionalDocumentNotice.server';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { openBrokerNotification } from './actions';
+import { needsXmlNotice } from '@/lib/crmSync.server';
+import { dismissXmlNotice, openBrokerNotification } from './actions';
 
 type Notice = { id: string; title: string; body: string; at: string; read: boolean; href: string };
 
@@ -15,6 +16,7 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
     supabase.from('profiles').select('account_type,creci').eq('id', user.id).maybeSingle()
   ]);
   const pendingDocuments = profile ? await hasProfessionalDocumentNotice(user, profile) : false;
+  const pendingXml = await needsXmlNotice(user.id, profile?.account_type);
   const documents = profile?.account_type === 'imobiliaria' ? 'CNPJ e CRECI PJ' : 'CPF e CRECI';
   const items = (data?.items ?? []) as Notice[];
 
@@ -29,7 +31,24 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
           <Link href="/mi-cuenta/perfil#documentos" className="inline-block text-sm font-semibold text-ocean-700 underline">Completar dados da conta</Link>
         </article>
       )}
-      {!error && !pendingDocuments && items.length === 0 && <p>Voc&ecirc; ainda n&atilde;o tem notifica&ccedil;&otilde;es.</p>}
+      {pendingXml && (
+        <article className="space-y-3 rounded-xl border border-ocean-200 bg-ocean-50 p-5 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-lg font-semibold">Mantenha seus imóveis sempre atualizados</h2>
+          <p className="text-sm leading-6">Conecte seu CRM à PotiLar para atualizar preços, fotos e disponibilidade dos imóveis a cada 6 horas.</p>
+          <Link href="/mi-cuenta/importar?source=xml&conectar=1" className="inline-flex rounded-xl bg-ocean-700 px-4 py-3 text-sm font-semibold text-white">Conectar meu XML</Link>
+          <details className="text-sm leading-6">
+            <summary className="cursor-pointer font-semibold underline">Como conseguir meu XML?</summary>
+            <p className="mt-2">Procure a área de integrações com portais no seu CRM ou envie esta mensagem ao suporte do seu sistema:</p>
+            <blockquote className="my-2 border-l-2 border-ocean-500 pl-3">Olá! Podem me enviar o link XML de integração com portais para a PotiLar, com código único, preço, fotos e disponibilidade de cada imóvel?</blockquote>
+            <p>Já importou imóveis por planilha? Peça à equipe da PotiLar para vinculá-los ao XML antes de importar novamente.</p>
+          </details>
+          <form action={dismissXmlNotice}>
+            <button className="text-sm underline">Não utilizo CRM</button>
+            <p className="mt-1 text-xs">Oculta este aviso. Você ainda poderá conectar um XML em Importar carteira.</p>
+          </form>
+        </article>
+      )}
+      {!error && !pendingDocuments && !pendingXml && items.length === 0 && <p>Voc&ecirc; ainda n&atilde;o tem notifica&ccedil;&otilde;es.</p>}
       {items.map(item => (
         <article key={item.id} className={`space-y-2 rounded-xl border border-sand-200 p-4 dark:border-slate-800 ${item.read ? '' : 'bg-ocean-50 dark:bg-slate-900'}`}>
           <h2 className="font-semibold">{item.title}</h2>

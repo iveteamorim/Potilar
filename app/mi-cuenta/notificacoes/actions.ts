@@ -1,5 +1,6 @@
 ﻿'use server';
 
+import { markManual } from '@/lib/crmSync.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -20,4 +21,19 @@ export async function openBrokerNotification(formData: FormData) {
   if (error) redirect(inbox + '?erro=1');
   revalidatePath('/mi-cuenta', 'layout');
   redirect(item.href);
+}
+
+export async function dismissXmlNotice() {
+  const db = createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect('/login?next=' + inbox);
+  const { data } = await db.from('profiles').select('account_type').eq('id', user.id).single();
+  if (!['corretor', 'imobiliaria'].includes(data?.account_type)) redirect(inbox);
+  try {
+    await markManual(user.id);
+  } catch {
+    redirect(inbox + '?erro=1');
+  }
+  revalidatePath('/mi-cuenta', 'layout');
+  redirect(inbox);
 }
