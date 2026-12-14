@@ -1,3 +1,4 @@
+import { missingCheckoutDocuments } from '@/lib/checkoutDocuments';
 import { NextResponse } from 'next/server';
 import { PLANS, getProfessionalPlan, resolveProfessionalBillingMode, type ProfessionalPlanId } from '@/lib/plans';
 import { isPlanAllowedForAccount } from '@/lib/listingCapacity';
@@ -55,12 +56,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const agency = profile.account_type === 'imobiliaria';
-  const missing = [];
-  if (String(profile.advertiser_document ?? '').replace(/[^0-9]/g, '').length !== (agency ? 14 : 11)) {
-    missing.push(agency ? 'CNPJ' : 'CPF');
-  }
-  if (String(profile.creci ?? '').trim().length < 3) missing.push(agency ? 'CRECI PJ' : 'CRECI PF');
+  const missing = missingCheckoutDocuments(profile);
   if (missing.length) {
     return NextResponse.json({
       code: 'documents',
