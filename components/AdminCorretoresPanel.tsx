@@ -307,7 +307,7 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                       <button type="button" onClick={() => copyText(firstAccess.url)} className="text-sm font-semibold underline">
                         Copiar link privado
                       </button>
-                      <p className="text-xs">Válido por 24 horas e para um único uso.</p>
+                      <p className="text-xs">Válido por até 7 dias. Pode ser reaberto até a confirmação do e-mail e da senha. Gerar outro link invalida o anterior.</p>
                     </div>
                   )}
                   {!broker.accessGrantedAt && (

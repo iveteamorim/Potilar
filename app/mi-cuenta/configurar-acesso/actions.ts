@@ -1,5 +1,6 @@
 'use server';
 
+import { invitationKey, invitationProof, invitedBroker } from '@/lib/firstAccess.server';
 import { timingSafeEqual } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { ADMIN_BROKER_LOGIN_DOMAIN, isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
@@ -27,7 +28,9 @@ export async function configureBrokerAccess(
   _previous: BrokerSetupState,
   formData: FormData
 ): Promise<BrokerSetupState> {
-  const { data: { user } } = await createClient().auth.getUser();
+  const invitation = String(formData.get('invitation') ?? '');
+  const user = invitation ? await invitedBroker(invitation).catch(() => null)
+    : (await createClient().auth.getUser()).data.user;
   if (!user?.email_confirmed_at || !isAdminCreatedBroker(user) || readAdminReturnSession()) return { status: 'session' };
 
   const email = String(formData.get('email') ?? '').trim().toLowerCase();
@@ -58,7 +61,7 @@ export async function configureBrokerAccess(
     state_hash: key,
     claim_hash: proof,
     email,
-    verifier: { brokerId: user.id, brokerActivation: sealBrokerPassword(password, key + proof + email) },
+    verifier: { brokerId: user.id, invitationProof: invitation ? invitationProof(invitation) : null, brokerActivation: sealBrokerPassword(password, key + proof + email) },
     expires_at: new Date(now.getTime() + 20 * 60_000).toISOString()
   };
   if (existing.data) {
@@ -128,6 +131,19 @@ export async function confirmBrokerAccess(formData: FormData) {
     .select('state_hash').maybeSingle();
   if (!locked) redirect(invalid);
 
+  // A replacement invitation must also invalidate pending confirmations from the old one.
+  const originalProof = pending.verifier.invitationProof;
+  if (originalProof) {
+    const { data: current, error } = await admin.from(attemptTable).select('state_hash')
+      .eq('state_hash', invitationKey(brokerId)).eq('claim_hash', originalProof)
+      .eq('email', user.email).gt('expires_at', new Date().toISOString()).maybeSingle();
+    if (!current) {
+      await admin.from(attemptTable).update({ verifier: pending.verifier })
+        .eq('state_hash', pending.state_hash).eq('claim_hash', proof);
+      redirect(error ? confirmationPath + '?estado=reintentar&token=' + token : invalid);
+    }
+  }
+
   const changed = await admin.auth.admin.updateUserById(brokerId, {
     email: pending.email,
     email_confirm: true,
@@ -144,6 +160,8 @@ export async function confirmBrokerAccess(formData: FormData) {
   await admin.from(attemptTable).delete()
     .eq('state_hash', pending.state_hash).eq('claim_hash', proof);
 
+  // The confirmed email also prevents reuse if cleanup fails.
+  await admin.from(attemptTable).delete().eq('state_hash', invitationKey(brokerId));
   const synced = await admin.from('profiles').update({ email: pending.email })
     .eq('id', brokerId).eq('role', 'owner').select('id').maybeSingle();
   const signedIn = await createClient().auth.signInWithPassword({ email: pending.email, password });

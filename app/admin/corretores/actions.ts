@@ -240,7 +240,7 @@ export async function issueCorretorFirstAccess(id: string) {
     claim_hash: brokerClaimHash('broker-first-access:' + token),
     email: account.email,
     verifier: { firstAccessBrokerId: id },
-    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
   }, { onConflict: 'state_hash' });
   if (issued.error) return { error: 'Não foi possível gerar o link.' };
   return { url: BASE_URL + '/primeiro-acesso/iniciar?token=' + token };

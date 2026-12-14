@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
-import { redeemBrokerFirstAccess } from './actions';
+import BrokerAccessForm from '../mi-cuenta/configurar-acesso/BrokerAccessForm';
+import { useFormState, useFormStatus } from 'react-dom';
+import { checkFirstAccess } from './actions';
 
 function ContinueButton() {
   const { pending } = useFormStatus();
@@ -12,6 +13,7 @@ function ContinueButton() {
 }
 
 export default function FirstAccessForm({ invalid, initialToken }: { invalid: boolean; initialToken: string | null }) {
+  const [checked, check] = useFormState(checkFirstAccess, '');
   const [token, setToken] = useState<string | null>(initialToken);
   useEffect(() => {
     setToken(window.location.hash.slice(1) || initialToken || '');
@@ -21,7 +23,8 @@ export default function FirstAccessForm({ invalid, initialToken }: { invalid: bo
     return <p role="alert">Este link expirou, j&aacute; foi usado ou est&aacute; inv&aacute;lido. Solicite um novo link &agrave; equipe da PotiLar.</p>;
   }
   if (!token) return <p role="status">Abrindo o convite...</p>;
-  return <form action={redeemBrokerFirstAccess}>
+  if (checked === token) return <BrokerAccessForm invitation={checked} />;
+  return <form action={check}>
     <input type="hidden" name="token" value={token} />
     <ContinueButton />
   </form>;

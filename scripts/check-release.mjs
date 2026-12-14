@@ -17,7 +17,10 @@ for (const path of routes) check('app' + path + (path.endsWith('/route') ? '.ts'
 check('components/AdminCorretoresPanel.tsx', 'issueCorretorFirstAccess(id)', 'generateFirstAccess(broker.id)', 'copyText(firstAccess.url)');
 check('app/admin/corretores/actions.ts', 'account_type: accountType', 'saved?.account_type !== accountType',
   'registerBrokerCapacity(admin, data.user.id)', '/primeiro-acesso/iniciar?token=', 'broker-first-access:');
-check('app/primeiro-acesso/actions.ts', 'broker-first-access:', 'firstAccessInProgress', "redirect('/mi-cuenta/configurar-acesso')");
+check('app/admin/corretores/actions.ts', '7 * 24 * 60 * 60 * 1000', "onConflict: 'state_hash'");
+check('app/primeiro-acesso/actions.ts', 'invitedBroker(token)');
+check('lib/firstAccess.server.ts', 'broker-first-access:', 'firstAccessInProgress', ".gt('expires_at'");
+check('app/mi-cuenta/configurar-acesso/actions.ts', 'invitedBroker(invitation)', ".eq('claim_hash', originalProof)", "delete().eq('state_hash', invitationKey(brokerId))");
 check('app/mi-cuenta/configurar-acesso/BrokerAccessForm.tsx', 'useFormState(configureBrokerAccess');
 check('app/mi-cuenta/configurar-acesso/confirmar/page.tsx', 'action={confirmBrokerAccess}');
 check('app/mi-cuenta/page.tsx', '<ProfessionalDashboard', '<MobileBrokerPanel', '?secao=anuncios', '?secao=perfil-publico');

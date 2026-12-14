@@ -13,7 +13,7 @@ function SubmitButton() {
   );
 }
 
-export default function BrokerAccessForm() {
+export default function BrokerAccessForm({ invitation }: { invitation?: string }) {
   const [state, action] = useFormState(configureBrokerAccess, { status: 'idle' } as BrokerSetupState);
   const [resendFor, setResendFor] = useState<BrokerSetupState>();
   if (state.status === 'sent' && resendFor !== state) {
@@ -26,6 +26,7 @@ export default function BrokerAccessForm() {
   }
   return (
     <form action={action} className="space-y-4">
+      {invitation && <input type="hidden" name="invitation" value={invitation} />}
       <p>Use seu e-mail e escolha a senha com que voc&ecirc; quer entrar na PotiLar.</p>
       {state.status === 'invalid' && <p role="alert">Confira o e-mail e digite a mesma senha nos dois campos. Use pelo menos 8 caracteres.</p>}
       {state.status === 'storage' && <p role="alert">N&atilde;o foi poss&iacute;vel solicitar a troca. Tente novamente em instantes.</p>}
