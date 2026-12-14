@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { BASE_URL } from '@/lib/config';
 import { cleanPhoneDigits, formatContactPhoneInput, isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
+import { getFreeActiveLimit } from '@/lib/listingCapacity';
 import type { ProfessionalPlanId } from '@/lib/plans';
 import { buildPublicProfileSlug } from '@/lib/publicProfile';
 import { createClient } from '@/lib/supabase/client';
@@ -537,11 +538,12 @@ export default function AuthForm() {
                   {[
                     ['particular', 'Particular'],
                     ['corretor', 'Corretor'],
-                    ['imobiliaria', 'Imobiliaria']
+                    ['imobiliaria', 'Imobiliária']
                   ].map(([value, label]) => (
                     <button
                       key={value}
                       type="button"
+                      aria-pressed={accountType === value}
                       onClick={() => setAccountType(value as AccountType)}
                       className={`rounded-xl px-2 py-2 ${accountType === value ? 'bg-white text-ocean-700 shadow-sm dark:bg-slate-950' : 'text-slate-500'}`}
                     >
@@ -549,6 +551,11 @@ export default function AuthForm() {
                     </button>
                   ))}
                 </div>
+              )}
+              {!isProfessionalPlanFlow && (
+                <p aria-live="polite" aria-atomic="true" className="text-center text-sm text-ocean-800 dark:text-ocean-200">
+                  Até <strong>{getFreeActiveLimit(accountType)} imóveis ativos grátis</strong>.
+                </p>
               )}
               {accountType !== 'imobiliaria' ? (
                 <div>
