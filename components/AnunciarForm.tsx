@@ -1,5 +1,8 @@
 ﻿'use client';
 
+import ListingPriceField from '@/components/ListingPriceField';
+import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, ChevronDown, Eye, Sparkles, X } from 'lucide-react';
@@ -170,7 +173,10 @@ export default function AnunciarForm({
     isPropertyType(defaultPropertyType) ? defaultPropertyType : ''
   );
   const [transaction, setTransaction] = useState<Property['transaction'] | ''>('');
-  const [price, setPrice] = useState('');
+  const [amount, setPrice] = useState('');
+  const [onRequest, setOnRequest] = useState(false);
+  const price = onRequest ? '' : amount;
+  const numericPrice = listingPrice(amount, onRequest, accountType);
   const [pricePeriod, setPricePeriod] = useState<'dia' | 'semana' | 'mes'>('dia');
   const [bedrooms, setBedrooms] = useState('');
   const [bathrooms, setBathrooms] = useState('');
@@ -467,7 +473,7 @@ export default function AnunciarForm({
       }
     }
 
-    if (activeStep === 2 && (!location || !propertyType || !transaction || !price)) {
+    if (activeStep === 2 && (!location || !propertyType || !transaction || numericPrice === null)) {
       setStatus('Informe cidade, tipo, negociação e preço para continuar.');
       return;
     }
@@ -488,7 +494,7 @@ export default function AnunciarForm({
   async function publishListing() {
     setStatus('');
 
-    if (!title || !location || !propertyType || !transaction || !price || !details) {
+    if (!title || !location || !propertyType || !transaction || numericPrice === null || !details) {
       setStatus('Preencha título, localização, tipo, negociação, preço e descrição.');
       return;
     }
@@ -562,6 +568,7 @@ export default function AnunciarForm({
 
       const canBypassDocument = isAdmin || profile?.role === 'admin';
       const accountType = profile?.account_type ?? 'particular';
+      if (onRequest && !canRequestPrice(accountType)) throw new Error('Informe um preço positivo.');
       const capacityResponse = await fetch(`/api/listings/capacity${isSeasonal ? '?seasonal=1' : ''}`);
       const liveCapacity = capacityResponse.ok ? ((await capacityResponse.json()) as CapacitySnapshot) : capacity;
       if (liveCapacity) setCapacity(liveCapacity);
@@ -669,7 +676,7 @@ export default function AnunciarForm({
         title,
         property_type: propertyType,
         transaction,
-        price: Number(price.replace(/\D/g, '')) || 0,
+        price: numericPrice,
         price_period: transaction === 'Temporada' ? pricePeriod : null,
         bedrooms: showResidentialFields ? Number(bedrooms) || 0 : 0,
         bathrooms: showResidentialFields ? Number(bathrooms) || 0 : 0,
@@ -748,7 +755,7 @@ export default function AnunciarForm({
   const steps = ['Dados', 'Imóvel', 'Fotos', 'Descrição', 'Publicar'];
   const inputClass = 'w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900';
   const selectedPhoto = photos[0]?.url;
-  const previewPrice = price ? `R$ ${price}` : 'R$ 0';
+  const previewPrice = onRequest ? 'Sob consulta' : price ? `R$ ${price}` : 'R$ 0';
   const previewTitle = title || [propertyType, transaction === 'Aluguel' ? 'para alugar' : transaction === 'Temporada' ? 'para temporada' : 'para venda'].filter(Boolean).join(' ') || 'Seu imóvel na Potilar';
 
   return (
@@ -922,10 +929,10 @@ export default function AnunciarForm({
             </div>
 
             <div className={`grid gap-3 ${showResidentialFields ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
-              <label className="space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Preço</span>
-                <input type="text" placeholder="R$" value={price} onChange={(event) => setPrice(event.target.value)} className={inputClass} />
-              </label>
+                <ListingPriceField accountType={accountType} price={amount} setPrice={setPrice} onRequest={onRequest} setOnRequest={setOnRequest} />
+              </div>
               {isSeasonal && (
                 <label className="space-y-1.5">
                   <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Período</span>
@@ -965,7 +972,7 @@ export default function AnunciarForm({
               {!isLand && <input type="text" placeholder="Condomínio (R$)" value={condoFee} onChange={(event) => setCondoFee(event.target.value)} className={inputClass} />}
             </div>
 
-            <PrecoJustoRNAdvisor price={price} transaction={transaction} propertyType={propertyType} location={location} neighborhood={neighborhood} bedrooms={bedrooms} areaSqm={areaSqm} />
+            {!onRequest && <PrecoJustoRNAdvisor price={price} transaction={transaction} propertyType={propertyType} location={location} neighborhood={neighborhood} bedrooms={bedrooms} areaSqm={areaSqm} />}
 
             {showResidentialFields && (
               <div className="grid gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200 sm:grid-cols-3">
@@ -1062,7 +1069,7 @@ export default function AnunciarForm({
               <div className="space-y-3 p-5">
                 <h4 className="text-xl font-semibold text-ocean-800">{previewTitle}</h4>
                 <p className="text-sm text-slate-500">{[location, neighborhood].filter(Boolean).join(' - ') || 'Rio Grande do Norte'}</p>
-                <p className="text-2xl font-semibold text-ocean-700">{previewPrice}{isSeasonal ? `/${pricePeriod}` : ''}</p>
+                <p className="text-2xl font-semibold text-ocean-700">{previewPrice}{isSeasonal && !onRequest ? `/${pricePeriod}` : ''}</p>
                 <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
                   {showResidentialFields && <span>{bedrooms || 0} quartos</span>}
                   {showResidentialFields && <span>{bathrooms || 0} banheiros</span>}

@@ -1,5 +1,8 @@
 'use client';
 
+import ListingPriceField from '@/components/ListingPriceField';
+import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
+
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -96,8 +99,10 @@ function normalizeVideoUrl(value: string) {
 
 export default function ListingEditorForm({
   listing,
+  accountType,
   backHref
 }: {
+  accountType: string;
   listing: ListingEditorData;
   backHref: string;
 }) {
@@ -106,7 +111,10 @@ export default function ListingEditorForm({
   const [title, setTitle] = useState(listing.title);
   const [propertyType, setPropertyType] = useState(listing.property_type);
   const [transaction, setTransaction] = useState(listing.transaction);
-  const [price, setPrice] = useState(listing.price === 0 ? 'Sob consulta' : String(listing.price));
+  const [amount, setPrice] = useState(listing.price > 0 ? String(listing.price) : '');
+  const [onRequest, setOnRequest] = useState(canRequestPrice(accountType) && listing.price === 0);
+  const price = onRequest ? '' : amount;
+  const numericPrice = listingPrice(amount, onRequest, accountType);
   const [pricePeriod, setPricePeriod] = useState<'dia' | 'semana' | 'mes'>(listing.price_period ?? 'dia');
   const [bedrooms, setBedrooms] = useState(String(listing.bedrooms));
   const [bathrooms, setBathrooms] = useState(String(listing.bathrooms));
@@ -255,7 +263,7 @@ export default function ListingEditorForm({
 
     setIsSuggesting(true);
 
-    const formattedPrice = /^sob\s+consulta$/i.test(price.trim()) ? 'Sob consulta' : price ? `R$ ${price.replace(/^R\$\s*/i, '')}${transaction === 'Temporada' ? `/${pricePeriod}` : ''}` : '';
+    const formattedPrice = price ? `R$ ${price.replace(/^R\$\s*/i, '')}${transaction === 'Temporada' ? `/${pricePeriod}` : ''}` : '';
     const isLand = isLandPropertyType(propertyType);
     const isCommercial = isCommercialPropertyType(propertyType);
     const showResidentialFields = usesResidentialLayoutFields(propertyType);
@@ -329,7 +337,7 @@ export default function ListingEditorForm({
   async function saveListing() {
     setStatus('');
 
-    if (!title || !location || !propertyType || !transaction || !price || !description) {
+    if (!title || !location || !propertyType || !transaction || numericPrice === null || !description) {
       setStatus('Preencha título, cidade, tipo, negociação, preço e descrição.');
       return;
     }
@@ -417,7 +425,7 @@ export default function ListingEditorForm({
         title,
         propertyType,
         transaction,
-        price: Number(price.replace(/\D/g, '')) || 0,
+        price: numericPrice,
         pricePeriod: transaction === 'Temporada' ? pricePeriod : null,
         bedrooms: showResidentialFields ? Number(bedrooms) || 0 : 0,
         bathrooms: showResidentialFields ? Number(bathrooms) || 0 : 0,
@@ -459,7 +467,7 @@ export default function ListingEditorForm({
     <form className="glass-card space-y-5 p-6">
       <div className="grid gap-3 sm:grid-cols-2">
         <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Título do anúncio" className="rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
-        <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Preço" className="rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
+        <ListingPriceField accountType={accountType} price={amount} setPrice={setPrice} onRequest={onRequest} setOnRequest={setOnRequest} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

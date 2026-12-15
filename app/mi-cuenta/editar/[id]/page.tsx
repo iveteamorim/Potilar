@@ -50,6 +50,8 @@ export default async function EditOwnerListingPage({ params }: { params: { id: s
   }
 
   if (!data) notFound();
+  const { data: owner } = await supabase.from('profiles').select('account_type')
+    .eq('id', user.id).maybeSingle();
 
   return (
     <main className="section-padding">
@@ -58,7 +60,7 @@ export default async function EditOwnerListingPage({ params }: { params: { id: s
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Minha conta</p>
           <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">Editar anúncio</h1>
         </div>
-        <ListingEditorForm listing={isPortfolioManagerEmail(data.contact_email)
+        <ListingEditorForm accountType={owner?.account_type ?? 'particular'} listing={isPortfolioManagerEmail(data.contact_email)
           ? { ...data, contact_email: null, contact_methods: data.contact_methods?.filter((method: string) => method !== 'email') }
           : data} backHref="/mi-cuenta?secao=anuncios#anuncios" />
       </div>

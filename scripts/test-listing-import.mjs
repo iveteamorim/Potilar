@@ -63,3 +63,12 @@ for (const input of ['(84) 91234-5678', '+55 84 91234-5678', '5584912345678']) {
 assert.equal(whatsappHrefFor('55 91234-5678', ''), 'https://wa.me/5555912345678?text=');
 assert.equal(whatsappHrefFor('+34 612345678', ''), 'https://wa.me/34612345678?text=');
 assert.equal(whatsappHrefFor('', ''), null);
+
+import { listingPrice } from '../lib/listingPrice.ts';
+for (const account of ['corretor', 'imobiliaria', 'particular']) {
+  assert.equal(listingPrice('R$ 250.000,00', false, account), 250000);
+  assert.equal(listingPrice('123', true, account), account === 'particular' ? null : 0);
+  for (const invalid of ['', '0', '-1', 'Sob consulta', 'abc123']) assert.equal(listingPrice(invalid, false, account), null);
+}
+assert.equal(listingPrice('', true, undefined), null);
+console.log('Listing price options passed');

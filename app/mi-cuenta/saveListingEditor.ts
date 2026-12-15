@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { canRequestPrice } from '@/lib/listingPrice';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 import { slugify } from '@/lib/slugify';
@@ -167,6 +168,15 @@ export async function saveListingEditorChanges(payload: SaveListingEditorPayload
 
   if (listing && !isAdmin && listing.owner_id !== user.id) {
     return { ok: false as const, error: 'Not allowed' };
+  }
+
+  if (!Number.isInteger(payload.price) || payload.price < 0 || payload.price > 2147483647) {
+    return { ok: false as const, error: 'Confira o preço.' };
+  }
+  if (payload.price === 0) {
+    if (!listing) return { ok: false as const, error: 'Não foi possível verificar o anunciante.' };
+    const { data: owner } = await supabase.from('profiles').select('account_type').eq('id', listing.owner_id).maybeSingle();
+    if (!canRequestPrice(owner?.account_type)) return { ok: false as const, error: 'Informe um preço positivo.' };
   }
 
   const contactMethods = payload.contactMethods.filter(Boolean);
