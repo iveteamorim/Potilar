@@ -9,6 +9,7 @@ export function formatPrice(value: number) {
 }
 
 export function formatPropertyPrice(property: Pick<Property, 'price' | 'transaction' | 'pricePeriod'>) {
+  if (property.price === 0) return 'Sob consulta';
   const price = formatPrice(property.price);
   if (property.transaction !== 'Temporada' || !property.pricePeriod) return price;
   return `${price}/${property.pricePeriod}`;

@@ -108,7 +108,7 @@ function applyFilters(items: Property[], searchParams: { [key: string]: string |
     );
 
     if (minPrice && property.price < minPrice) return false;
-    if (maxPrice && property.price > maxPrice) return false;
+    if (maxPrice && (property.price === 0 || property.price > maxPrice)) return false;
     if (bedrooms && property.bedrooms < bedrooms) return false;
     if (bathrooms && property.bathrooms < bathrooms) return false;
     if (parking && property.parking < parking) return false;
@@ -126,7 +126,7 @@ function applyFilters(items: Property[], searchParams: { [key: string]: string |
 
   const sort = typeof searchParams.sort === 'string' ? searchParams.sort : '';
   if (sort === 'price-asc') {
-    return [...filtered].sort((a, b) => a.price - b.price);
+    return [...filtered].sort((a, b) => (a.price || Infinity) - (b.price || Infinity));
   }
   if (sort === 'price-desc') {
     return [...filtered].sort((a, b) => b.price - a.price);

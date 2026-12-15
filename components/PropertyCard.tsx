@@ -17,19 +17,7 @@ import FavoriteButton from './FavoriteButton';
 import ListingMessageButton from './ListingMessageButton';
 import PropertyCardMoreMenu, { type PropertyCardMoreMenuItem } from './PropertyCardMoreMenu';
 
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0
-  }).format(value);
-}
-
-function formatPropertyPrice(property: Property) {
-  const price = formatPrice(property.price);
-  if (property.transaction !== 'Temporada' || !property.pricePeriod) return price;
-  return `${price}/${property.pricePeriod}`;
-}
+import { formatPropertyPrice } from '@/lib/pricing';
 
 function cleanPhone(value?: string) {
   return value?.replace(/\D/g, '') ?? '';

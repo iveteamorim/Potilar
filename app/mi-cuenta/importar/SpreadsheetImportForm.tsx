@@ -50,6 +50,7 @@ export function SpreadsheetImportForm({
         <div className="mt-3 rounded-xl bg-white/70 p-3 text-xs leading-5 text-ocean-800 dark:bg-slate-950/50 dark:text-ocean-100">
           <p className="font-semibold">Aceitamos</p>
           <p className="mt-1">Excel, Google Sheets, LibreOffice e CSV.</p>
+          <p>Na coluna de preço, informe o valor ou escreva <strong>Sob consulta</strong>.</p>
         </div>
         <a
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(EXAMPLE_FILE)}`}
@@ -84,7 +85,7 @@ export function SpreadsheetImportForm({
           <ol className="mt-2 max-h-64 divide-y overflow-auto rounded-xl border px-3">
             {preview.rows.map(({id, listing, errors}) => <li className="py-2" key={id}>
               <strong>{id}. {listing.title}</strong>
-              {errors.length ? <p className="text-red-700">{errors.join(" · ")}</p> : <p>{listing.propertyType} · {listing.transaction === "Compra" ? "Venda" : listing.transaction} · {listing.city} · R$ {listing.price.toLocaleString("pt-BR")} · {listing.images.length} foto(s) {id > count && "· Fora do limite"}</p>}
+              {errors.length ? <p className="text-red-700">{errors.join(" · ")}</p> : <p>{listing.propertyType} · {listing.transaction === "Compra" ? "Venda" : listing.transaction} · {listing.city} · {listing.price === 0 ? "Sob consulta" : "R$ " + listing.price.toLocaleString("pt-BR")} · {listing.images.length} foto(s) {id > count && "· Fora do limite"}</p>}
             </li>)}
           </ol>
         </div>}

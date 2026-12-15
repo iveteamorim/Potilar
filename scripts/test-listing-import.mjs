@@ -1,6 +1,7 @@
 import { whatsappHrefFor } from '../lib/contactPhone.ts';
 import { readFileSync } from 'node:fs';
 ﻿import assert from 'node:assert/strict';
+import { formatPropertyPrice, formatMapMarkerPrice } from '../lib/pricing.ts';
 import { parseSpreadsheet } from '../lib/listingSpreadsheet.ts';
 import config from '../next.config.js';
 
@@ -32,6 +33,20 @@ assert.deepEqual(valid(raw.replace(photo, '')).images, []);
 for (const bad of [raw.replace('Venda','??'), raw.replace('Terreno;Venda','??;Venda'), raw.replace(photo,'invalid'), raw + ';extra', raw.replace('70000',''), '"' + raw, Array(121).fill(raw).join('\n')]) {
   assert.ok(parseSpreadsheet(bad).error);
 }
+for (const value of ['Sob consulta', ' SOB CONSULTA ', 'sob   consulta']) {
+  const item = valid(raw.replace('70000', value));
+  assert.equal(item.price, 0);
+  assert.equal(item.description, base[10]);
+  assert.deepEqual(item.images, [photo]);
+  assert.equal(formatPropertyPrice(item), 'Sob consulta');
+  assert.equal(formatMapMarkerPrice({...item, transaction:'Temporada', pricePeriod:'dia'}), 'Sob consulta');
+}
+for (const badPrice of ['0','-1','R$ 0','abc','Sob consulta 123']) {
+  assert.ok(parseSpreadsheet(raw.replace('70000', badPrice)).error);
+}
+const mixed = parseSpreadsheet([header,raw,raw.replace('70000','Sob consulta')].join('\n'));
+assert.equal(mixed.error,'');
+assert.deepEqual(mixed.rows.map(row=>row.listing.price),[70000,0]);
 console.log('CSV regression checks passed');
 
 // Guard against deploying the old single-page importer or a default quota again.

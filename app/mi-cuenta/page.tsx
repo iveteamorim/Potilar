@@ -1072,9 +1072,9 @@ export default async function MinhaContaPage({
                     {listing.area_sqm && <span className="inline-flex items-center gap-2"><Ruler className="h-4 w-4" />{listing.area_sqm} m²</span>}
                   </div>
                   <p className="mt-7 text-3xl font-bold text-ocean-950 dark:text-white">
-                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(listing.price)}
-                    {listing.transaction === 'Aluguel' && <span className="text-base font-semibold text-slate-500"> / mês</span>}
-                    {listing.transaction === 'Temporada' && <span className="text-base font-semibold text-slate-500"> / {listing.price_period ?? 'dia'}</span>}
+                    {listing.price === 0 ? 'Sob consulta' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(listing.price)}
+                    {listing.price > 0 && listing.transaction === 'Aluguel' && <span className="text-base font-semibold text-slate-500"> / mês</span>}
+                    {listing.price > 0 && listing.transaction === 'Temporada' && <span className="text-base font-semibold text-slate-500"> / {listing.price_period ?? 'dia'}</span>}
                   </p>
                   <p className="mt-3 text-sm font-medium text-slate-500">
                     {isPublished

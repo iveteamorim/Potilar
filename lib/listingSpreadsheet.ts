@@ -23,7 +23,8 @@ function readRow(cells: string[], index: number) {
   const [title, type, operation, priceText, city, neighborhood, rooms, baths, spots, area, description, photos = ''] = cells;
   const propertyType = types.find(t => key(t) === key(type)) ?? '';
   const transaction = operations.get(key(operation)) ?? '';
-  const price = Math.round(numberValue(priceText));
+  const onRequest = /^sob\s+consulta$/.test(key(priceText));
+  const price = onRequest ? 0 : Math.round(numberValue(priceText));
   const [bedrooms, bathrooms, parking, areaSqm] = [rooms, baths, spots, area].map(numberValue);
   const images = photos.split('|').map(url => url.trim()).filter(Boolean);
   const errors: string[] = [];
@@ -31,7 +32,7 @@ function readRow(cells: string[], index: number) {
   if (!title || !city || !description) errors.push('Informe título, cidade e descrição');
   if (!transaction) errors.push('Use Venda, Aluguel ou Temporada');
   if (!propertyType) errors.push('Confira o tipo de imóvel');
-  if (!Number.isSafeInteger(price) || price <= 0) errors.push('Confira o preço');
+  if (!onRequest && (!Number.isSafeInteger(price) || price <= 0)) errors.push('Informe um preço positivo ou "Sob consulta"');
   if (![bedrooms, bathrooms, parking].every(Number.isSafeInteger) || !Number.isFinite(areaSqm)) errors.push('Confira quartos, banheiros, vagas e área');
   if (images.some(image => {
     try {

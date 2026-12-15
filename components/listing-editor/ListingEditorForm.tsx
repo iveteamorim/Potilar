@@ -106,7 +106,7 @@ export default function ListingEditorForm({
   const [title, setTitle] = useState(listing.title);
   const [propertyType, setPropertyType] = useState(listing.property_type);
   const [transaction, setTransaction] = useState(listing.transaction);
-  const [price, setPrice] = useState(String(listing.price));
+  const [price, setPrice] = useState(listing.price === 0 ? 'Sob consulta' : String(listing.price));
   const [pricePeriod, setPricePeriod] = useState<'dia' | 'semana' | 'mes'>(listing.price_period ?? 'dia');
   const [bedrooms, setBedrooms] = useState(String(listing.bedrooms));
   const [bathrooms, setBathrooms] = useState(String(listing.bathrooms));
@@ -255,7 +255,7 @@ export default function ListingEditorForm({
 
     setIsSuggesting(true);
 
-    const formattedPrice = price ? `R$ ${price.replace(/^R\$\s*/i, '')}${transaction === 'Temporada' ? `/${pricePeriod}` : ''}` : '';
+    const formattedPrice = /^sob\s+consulta$/i.test(price.trim()) ? 'Sob consulta' : price ? `R$ ${price.replace(/^R\$\s*/i, '')}${transaction === 'Temporada' ? `/${pricePeriod}` : ''}` : '';
     const isLand = isLandPropertyType(propertyType);
     const isCommercial = isCommercialPropertyType(propertyType);
     const showResidentialFields = usesResidentialLayoutFields(propertyType);

@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 function formatPrice(property: Property) {
+  if (property.price === 0) return 'Sob consulta';
   const price = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(property.price);
   if (property.transaction === 'Aluguel') return `${price} / mes`;
   if (property.transaction === 'Temporada') return `${price} / ${property.pricePeriod ?? 'dia'}`;
