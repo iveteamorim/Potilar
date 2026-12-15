@@ -72,3 +72,7 @@ for (const account of ['corretor', 'imobiliaria', 'particular']) {
 }
 assert.equal(listingPrice('', true, undefined), null);
 console.log('Listing price options passed');
+
+assert.ok(config.images.remotePatterns.some(p =>
+  p.protocol === 'https' && p.hostname === 'mariadocarmo.victorbezerraimoveis.com.br' && p.pathname === '/assets/**'
+), 'Allow the original Maria do Carmo photos through the image optimizer');
