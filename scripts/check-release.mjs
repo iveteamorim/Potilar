@@ -36,7 +36,10 @@ for (const file of ['app/imoveis/[slug]/page.tsx', 'components/PropertyCard.tsx'
 check('app/admin/page.tsx', '<BulkApproval ids={eligibleIds}');
 check('app/admin/actions.ts', 'approvePendingListings', ".lte('updated_at', snapshot.toISOString())");
 check('app/admin/buscas/page.tsx', 'search_details', 'describeSearch(');
-check('lib/searchEvents.server.ts', 'search_details: searchDetails(params)');
+check('app/imoveis/page.tsx', '<SearchMeasurement receipt={receipt}');
+assert.ok(!readFileSync('app/imoveis/page.tsx','utf8').includes('recordSearchOutcome('));
+for (const name of ['HeroSearch','MobileHome','PropertyFilters']) check('components/'+name+'.tsx','markSearch(params');
+check('lib/searchEvents.server.ts', 'searchDetails(params)', 'timingSafeEqual', 'recordInteraction');
 check('components/ProfessionalPlansSection.tsx', 'href="/login?mode=signup"', 'Começar grátis');
 check('components/ProfessionalPlanCards.tsx', 'ProfessionalPlanCheckoutButton planId={id}', "'Assinar ' + name");
 assert.ok(!readFileSync('components/ProfessionalPlanCards.tsx', 'utf8').includes('Consultar {name}'));

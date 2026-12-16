@@ -1,4 +1,5 @@
 'use client';
+import { markSearch } from '@/lib/searchIntent';
 
 import { MapPin, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -11,11 +12,12 @@ export default function HeroSearch() {
   const [transaction, setTransaction] = useState('Aluguel');
   const [city, setCity] = useState('');
 
-  function handleSearch() {
+  function handleSearch(event: {isTrusted:boolean}) {
     const params = new URLSearchParams();
     if (propertyType) params.set('propertyType', propertyType);
     if (transaction) params.set('transaction', transaction);
     if (city) params.set('city', city);
+    markSearch(params, 'home', event.isTrusted);
     router.push(`/imoveis?${params.toString()}`);
   }
 

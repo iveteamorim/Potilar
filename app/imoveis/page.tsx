@@ -9,7 +9,8 @@ import SaveSearchAlert from '@/components/SaveSearchAlert';
 import MapModalButton from '@/components/MapModalButton';
 import { createClient } from '@/lib/supabase/server';
 import { fetchApprovedListingRows } from '@/lib/fetchApprovedListings';
-import { recordSearchOutcome } from '@/lib/searchEvents.server';
+import SearchMeasurement from '@/components/SearchMeasurement';
+import { searchReceipt } from '@/lib/searchEvents.server';
 import { listingRowToProperty } from '@/lib/listings';
 import { enrichPublicListings } from '@/lib/advertiserProfiles';
 import { orderListingsForDisplay } from '@/lib/propertyOrdering';
@@ -172,6 +173,7 @@ function TransactionTabs({
         return (
           <Link
             key={label}
+            data-search-transaction=""
             href={buildTransactionHref(searchParams, value)}
             className={`inline-flex min-w-0 items-center justify-center rounded-xl px-1 py-2.5 text-[11px] font-extrabold transition min-[360px]:px-3 min-[360px]:text-sm desktop:min-w-24 desktop:rounded-none desktop:border-b-4 desktop:px-1 desktop:pb-4 desktop:pt-2 desktop:text-base ${
               active
@@ -245,10 +247,11 @@ export default async function ImoveisPage({
   } catch {
     searchFailed = true;
   }
-  await recordSearchOutcome(searchParams, searchFailed ? null : filtered.length);
+  const receipt = searchReceipt(searchParams, searchFailed ? null : filtered.length);
 
   return (
     <main className="border-t border-transparent bg-[#EAF3FF] dark:border-slate-800 dark:bg-slate-950 desktop:border-sand-200 desktop:bg-white">
+      <SearchMeasurement receipt={receipt} />
       <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6">
         <div className="grid gap-8 desktop:grid-cols-[360px_minmax(0,1fr)]">
           <aside className="hidden desktop:block">

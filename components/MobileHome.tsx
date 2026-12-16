@@ -1,4 +1,5 @@
 'use client';
+import { markSearch } from '@/lib/searchIntent';
 
 import { cities } from '@/data/cities';
 import { Calendar, Check, ChevronDown, Eye, Heart, Home, KeyRound, MapPin, Menu, MessageCircle, Search, ShieldCheck, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
@@ -44,12 +45,13 @@ export default function MobileHome() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuOpenedAt = useRef(0);
 
-  function handleSearch() {
+  function handleSearch(event: {isTrusted:boolean}) {
     if (searchMode === 'phrase') {
       if (phrase.trim()) {
         const params = getPhraseSearchParams(phrase, transaction);
         params.set('searchMode', 'phrase');
         params.set('searchText', cleanSearchText(phrase));
+        markSearch(params, 'mobile', event.isTrusted);
         router.push(`/imoveis?${params}`);
       }
       return;
@@ -59,6 +61,7 @@ export default function MobileHome() {
     if (propertyType) params.set('propertyType', propertyType);
     if (transaction) params.set('transaction', transaction);
     if (city) params.set('city', city);
+    markSearch(params, 'mobile', event.isTrusted);
     router.push(`/imoveis?${params.toString()}`);
   }
 
@@ -121,7 +124,7 @@ export default function MobileHome() {
 
       <form className="mx-auto w-full max-w-xl space-y-4 bg-[#101a40] px-4 pb-5 pt-4 md:max-w-none md:space-y-6 md:px-8 md:pb-8 md:pt-6" onSubmit={(event) => {
         event.preventDefault();
-        handleSearch();
+        handleSearch(event);
       }}>
         <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:gap-x-10" role="group" aria-label="Modo de busca">
           {searchModes.map(({ value, label, Icon }) => (

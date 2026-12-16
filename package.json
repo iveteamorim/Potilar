@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:verified": "npm run build && node scripts/check-release.mjs --compiled",
-    "test:release": "node scripts/check-release.mjs && node --experimental-strip-types scripts/test-bulk-approval.mjs && node --experimental-strip-types scripts/test-search-details.mjs && node --experimental-strip-types scripts/test-checkout-documents.mjs && node --experimental-strip-types scripts/test-subscription.mjs",
+    "test:release": "node scripts/check-release.mjs && node --experimental-strip-types scripts/test-bulk-approval.mjs && node --experimental-strip-types scripts/test-search-details.mjs && node --experimental-strip-types scripts/test-search-measurement.mjs && node --experimental-strip-types scripts/test-checkout-documents.mjs && node --experimental-strip-types scripts/test-subscription.mjs",
     "start": "next start",
     "lint": "next lint",
     "sync:fipezap": "node scripts/sync-fipezap.mjs",

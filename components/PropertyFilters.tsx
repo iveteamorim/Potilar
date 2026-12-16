@@ -1,4 +1,5 @@
 'use client';
+import { markSearch } from '@/lib/searchIntent';
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -73,7 +74,7 @@ export default function PropertyFilters() {
     setFilters(initial);
   }, [initial]);
 
-  function pushParams(nextFilters: Filters) {
+  function pushParams(nextFilters: Filters, trusted: boolean) {
     const params = new URLSearchParams(searchParams.toString());
     params.delete('searchMode');
     params.delete('searchText');
@@ -86,17 +87,18 @@ export default function PropertyFilters() {
       }
     });
     params.delete('page');
+    markSearch(params, 'filters', trusted);
     router.push(`${pathname}?${params.toString()}`);
   }
 
-  function updateParam(key: keyof Filters, value: string) {
+  function updateParam(key: keyof Filters, value: string, trusted: boolean) {
     const nextFilters = { ...filters, [key]: value };
     setFilters(nextFilters);
-    pushParams(nextFilters);
+    pushParams(nextFilters, trusted);
   }
 
-  function applyAllFilters() {
-    pushParams(filters);
+  function applyAllFilters(event: {isTrusted:boolean}) {
+    pushParams(filters, event.isTrusted);
   }
 
   function clearFilters() {
@@ -121,9 +123,9 @@ export default function PropertyFilters() {
     return cities.filter((cityName) => normalizeCity(cityName).includes(query)).slice(0, 8);
   }, [filters.city]);
 
-  function selectCity(cityName: string) {
+  function selectCity(cityName: string, trusted:boolean) {
     setShowCitySuggestions(false);
-    updateParam('city', cityName);
+    updateParam('city', cityName, trusted);
   }
 
   const activeChips = [
@@ -155,7 +157,7 @@ export default function PropertyFilters() {
             setShowCitySuggestions(true);
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') applyAllFilters();
+            if (event.key === 'Enter') applyAllFilters(event);
           }}
           placeholder="Selecionar cidade"
           className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 pr-10 text-sm dark:border-slate-700 dark:bg-slate-900"
@@ -163,9 +165,9 @@ export default function PropertyFilters() {
         {filters.city && (
           <button
             type="button"
-            onClick={() => {
+            onClick={(event) => {
               setShowCitySuggestions(false);
-              updateParam('city', '');
+              updateParam('city', '',event.isTrusted);
             }}
             className="absolute right-2 top-[38px] flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
             aria-label="Limpar cidade"
@@ -180,7 +182,7 @@ export default function PropertyFilters() {
                 key={cityName}
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectCity(cityName)}
+                onClick={(event) => selectCity(cityName, event.isTrusted)}
                 className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-ocean-50 hover:text-ocean-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 {cityName}
@@ -194,7 +196,7 @@ export default function PropertyFilters() {
         <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Finalidade</label>
         <select
           value={filters.transaction}
-          onChange={(event) => updateParam('transaction', event.target.value)}
+          onChange={(event) => updateParam('transaction', event.target.value, event.isTrusted)}
           className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Todas</option>
@@ -208,7 +210,7 @@ export default function PropertyFilters() {
         <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Tipo de imóvel</label>
         <select
           value={filters.propertyType}
-          onChange={(event) => updateParam('propertyType', event.target.value)}
+          onChange={(event) => updateParam('propertyType', event.target.value, event.isTrusted)}
           className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Todos os tipos</option>
@@ -225,7 +227,7 @@ export default function PropertyFilters() {
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <input
             value={filters.minPrice}
-            onChange={(event) => updateParam('minPrice', event.target.value)}
+            onChange={(event) => updateParam('minPrice', event.target.value, event.isTrusted)}
             type="number"
             placeholder="Minimo"
             className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
@@ -233,7 +235,7 @@ export default function PropertyFilters() {
           <span className="text-xs font-semibold text-slate-400">ate</span>
           <input
             value={filters.maxPrice}
-            onChange={(event) => updateParam('maxPrice', event.target.value)}
+            onChange={(event) => updateParam('maxPrice', event.target.value, event.isTrusted)}
             type="number"
             placeholder="Maximo"
             className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
@@ -244,7 +246,7 @@ export default function PropertyFilters() {
       <div className="grid gap-3 sm:grid-cols-2">
         <select
           value={filters.bedrooms}
-          onChange={(event) => updateParam('bedrooms', event.target.value)}
+          onChange={(event) => updateParam('bedrooms', event.target.value, event.isTrusted)}
           className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Quartos</option>
@@ -254,7 +256,7 @@ export default function PropertyFilters() {
         </select>
         <select
           value={filters.bathrooms}
-          onChange={(event) => updateParam('bathrooms', event.target.value)}
+          onChange={(event) => updateParam('bathrooms', event.target.value, event.isTrusted)}
           className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Banheiros</option>
@@ -264,7 +266,7 @@ export default function PropertyFilters() {
         </select>
         <select
           value={filters.parking}
-          onChange={(event) => updateParam('parking', event.target.value)}
+          onChange={(event) => updateParam('parking', event.target.value, event.isTrusted)}
           className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Vagas de garagem</option>
@@ -273,7 +275,7 @@ export default function PropertyFilters() {
         </select>
         <input
           value={filters.minArea}
-          onChange={(event) => updateParam('minArea', event.target.value)}
+          onChange={(event) => updateParam('minArea', event.target.value, event.isTrusted)}
           type="number"
           min="0"
           placeholder="Area minima"
@@ -286,7 +288,7 @@ export default function PropertyFilters() {
           <input
             type="checkbox"
             checked={filters.petFriendly === '1'}
-            onChange={(event) => updateParam('petFriendly', event.target.checked ? '1' : '')}
+            onChange={(event) => updateParam('petFriendly', event.target.checked ? '1' : '', event.isTrusted)}
           />
           Aceita pet
         </label>
@@ -294,7 +296,7 @@ export default function PropertyFilters() {
           <input
             type="checkbox"
             checked={filters.furnished === '1'}
-            onChange={(event) => updateParam('furnished', event.target.checked ? '1' : '')}
+            onChange={(event) => updateParam('furnished', event.target.checked ? '1' : '', event.isTrusted)}
           />
           Mobiliado
         </label>
@@ -303,7 +305,7 @@ export default function PropertyFilters() {
             <input
               type="checkbox"
               checked={filters.condoIncluded === '1'}
-              onChange={(event) => updateParam('condoIncluded', event.target.checked ? '1' : '')}
+              onChange={(event) => updateParam('condoIncluded', event.target.checked ? '1' : '', event.isTrusted)}
             />
             Condomínio incluso
           </label>
@@ -312,7 +314,7 @@ export default function PropertyFilters() {
           <input
             type="checkbox"
             checked={filters.virtualTour === '1'}
-            onChange={(event) => updateParam('virtualTour', event.target.checked ? '1' : '')}
+            onChange={(event) => updateParam('virtualTour', event.target.checked ? '1' : '', event.isTrusted)}
           />
           Com tour virtual 3D
         </label>
