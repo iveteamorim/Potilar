@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  agencyFreeLimit,
   buildCapacitySnapshot,
   countCapacityActiveListings,
   extrasNeededToBeatPlan,
@@ -24,13 +25,13 @@ import { PLANS } from './plans';
 test('free limits by account type', () => {
   assert.equal(getFreeActiveLimit('particular'), 2);
   assert.equal(getFreeActiveLimit('corretor'), 5);
-  assert.equal(getFreeActiveLimit('imobiliaria'), 10);
+  assert.equal(getFreeActiveLimit('imobiliaria'), 5);
 });
 
 test('covered limits use plan when present without stacking free quota', () => {
   assert.equal(getCoveredActiveLimit('corretor', null), 5);
   assert.equal(getCoveredActiveLimit('corretor', 'corretor'), 20);
-  assert.equal(getCoveredActiveLimit('imobiliaria', null), 10);
+  assert.equal(getCoveredActiveLimit('imobiliaria', null), 5);
   assert.equal(getCoveredActiveLimit('imobiliaria', 'imobiliaria'), 40);
   assert.equal(getCoveredActiveLimit('imobiliaria', 'plus'), 80);
 });
@@ -93,9 +94,22 @@ test('corretor with plan covers 20 and then charges avulsos without changing acc
   assert.equal(snapshot.avulsoCostAfterPublish, 3 * 29.9);
 });
 
-test('imobiliaria eleventh listing uses avulso and stays imobiliaria', () => {
-  const tenth = resolveListingCapacity({ accountType: 'imobiliaria', activeCount: 9 });
-  const eleventh = resolveListingCapacity({ accountType: 'imobiliaria', activeCount: 10 });
+test('new professional accounts have five free listings and no free sixth slot', () => {
+  for (const accountType of ['corretor','imobiliaria']) {
+    assert.equal(resolveListingCapacity({accountType, activeCount:4}).action, 'allow_free');
+    assert.equal(resolveListingCapacity({accountType, activeCount:5}).action, 'require_avulso');
+    assert.equal(getImportableSlotCount({accountType,activeCount:5}),0);
+  }
+  assert.equal(agencyFreeLimit('2026-12-17T23:33:56Z'),5);
+  assert.throws(()=>agencyFreeLimit(''));
+});
+
+test('existing agencies retain ten free listings', () => {
+  const adminBrokerLimit = agencyFreeLimit('2026-12-17T23:33:55Z');
+  assert.equal(adminBrokerLimit,10);
+  assert.equal(buildCapacitySnapshot({accountType:'imobiliaria',adminBrokerLimit,activeCount:6}).importableSlots,4);
+  const tenth = resolveListingCapacity({ accountType: 'imobiliaria', adminBrokerLimit, activeCount: 9 });
+  const eleventh = resolveListingCapacity({ accountType: 'imobiliaria', adminBrokerLimit, activeCount: 10 });
   assert.equal(tenth.action, 'allow_free');
   assert.equal(eleventh.action, 'require_avulso');
   if (eleventh.action === 'require_avulso') {
@@ -374,6 +388,6 @@ test('admin-created brokers retain twenty free slots without subscribing', () =>
   assert.equal(getImportableSlotCount({ ...broker, activeCount: 20 }), 0);
   assert.equal(buildCapacitySnapshot({ ...broker, professionalPlan: 'corretor' }).coveredLimit, 20);
   assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'particular' }).freeLimit, 2);
-  assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'imobiliaria' }).freeLimit, 10);
+  assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'imobiliaria' }).freeLimit, 5);
   assert.equal(buildCapacitySnapshot({ ...broker, adminBrokerLimit: null }).importableSlots, 0);
 });

@@ -87,10 +87,20 @@ export function normalizeAccountType(value?: string | null): CapacityAccountType
   return 'particular';
 }
 
+export const NEW_PROFESSIONAL_LIMIT = 5;
+// Account creation, not first sign-in or subscription cancellation, determines the agency quota.
+export const PROFESSIONAL_QUOTA_START = '2026-12-17T23:33:56.000Z';
+
+export function agencyFreeLimit(createdAt: string) {
+  const created = Date.parse(createdAt);
+  if (!Number.isFinite(created)) throw new Error('Data de criação da conta indisponível.');
+  return created < Date.parse(PROFESSIONAL_QUOTA_START) ? 10 : NEW_PROFESSIONAL_LIMIT;
+}
+
 export function getFreeActiveLimit(accountType?: string | null, adminBrokerLimit?: number | null): number {
   const normalized = normalizeAccountType(accountType);
-  if (normalized === 'corretor') return adminBrokerLimit ?? 5;
-  if (normalized === 'imobiliaria') return 10;
+  if (normalized === 'corretor') return adminBrokerLimit ?? NEW_PROFESSIONAL_LIMIT;
+  if (normalized === 'imobiliaria') return adminBrokerLimit === 10 ? 10 : NEW_PROFESSIONAL_LIMIT;
   return 2;
 }
 

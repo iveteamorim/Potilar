@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PLANS } from '@/lib/plans';
 import {
+  agencyFreeLimit,
   CAPACITY_ACTIVE_STATUSES,
   buildCapacitySnapshot,
   countCapacityActiveListings,
@@ -45,6 +46,11 @@ export async function loadCapacityListings(userId: string): Promise<CapacityList
 }
 
 export async function getAdminBrokerLimit(userId: string, accountType?: string | null) {
+  if (accountType === 'imobiliaria') {
+    const { data, error } = await createAdminClient().auth.admin.getUserById(userId);
+    if (error || !data.user) throw new Error('Não foi possível verificar a cota da imobiliária.');
+    return agencyFreeLimit(data.user.created_at);
+  }
   if (accountType !== 'corretor') return null;
   const { data, error } = await createAdminClient().from('admin_broker_capacity')
     .select('free_limit').eq('owner_id', userId).maybeSingle();
@@ -75,13 +81,6 @@ export async function getListingCapacitySnapshot(
 
 export async function applyProfessionalPlanLoss(userId: string) {
   const supabase = createAdminClient();
-  const { error } = await supabase.rpc('apply_professional_plan_loss', { target_user_id: userId });
-  if (!error) return;
-
-  if (!/apply_professional_plan_loss|could not find|schema cache|function/i.test(error.message)) {
-    throw new Error(error.message);
-  }
-
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('account_type,professional_plan')
@@ -93,6 +92,14 @@ export async function applyProfessionalPlanLoss(userId: string) {
   }
 
   const freeLimit = getFreeActiveLimit(profile?.account_type, await getAdminBrokerLimit(userId, profile?.account_type));
+  // Older database installations still apply ten slots to all agencies.
+  if (profile?.account_type !== 'imobiliaria' || freeLimit === 10) {
+    const { error } = await supabase.rpc('apply_professional_plan_loss', { target_user_id: userId });
+    if (!error) return;
+    if (!/apply_professional_plan_loss|could not find|schema cache|function/i.test(error.message)) {
+      throw new Error(error.message);
+    }
+  }
   const listings = await loadCapacityListings(userId);
   const keepIds = new Set(
     listings
@@ -112,12 +119,13 @@ export async function applyProfessionalPlanLoss(userId: string) {
     .map((listing) => listing.id)
     .filter((id): id is string => Boolean(id) && !keepIds.has(id));
 
-  await supabase.from('profiles').update({ professional_plan: null }).eq('id', userId);
-
   if (demoteIds.length > 0) {
     const now = new Date().toISOString();
-    await supabase.from('listings').update({ status: 'needs_renewal', updated_at: now }).in('id', demoteIds);
+    const paused = await supabase.from('listings').update({ status: 'needs_renewal', updated_at: now }).eq('owner_id', userId).in('id', demoteIds);
+    if (paused.error) throw paused.error;
   }
+  const cleared = await supabase.from('profiles').update({ professional_plan: null }).eq('id', userId);
+  if (cleared.error) throw cleared.error;
 }
 
 export async function reactivateListingWithCapacity(userId: string, listingId: string) {

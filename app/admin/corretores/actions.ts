@@ -1,5 +1,6 @@
 'use server';
 
+import { NEW_PROFESSIONAL_LIMIT, PROFESSIONAL_QUOTA_START } from '@/lib/listingCapacity';
 import { BASE_URL } from '@/lib/config';
 import { brokerClaimHash, newBrokerToken } from '@/lib/brokerPortfolio.server';
 import { randomBytes } from 'crypto';
@@ -121,9 +122,9 @@ async function loadAdminCreatedUser(admin: ReturnType<typeof createAdminClient>,
   return data.user;
 }
 
-async function registerBrokerCapacity(admin: ReturnType<typeof createAdminClient>, ownerId: string) {
+async function registerBrokerCapacity(admin: ReturnType<typeof createAdminClient>, ownerId: string, freeLimit = NEW_PROFESSIONAL_LIMIT) {
   const { error } = await admin.from('admin_broker_capacity')
-    .upsert({ owner_id: ownerId }, { onConflict: 'owner_id', ignoreDuplicates: true });
+    .upsert({ owner_id: ownerId, free_limit: freeLimit }, { onConflict: 'owner_id', ignoreDuplicates: true });
   if (error) throw new Error(error.message);
 }
 
@@ -216,7 +217,7 @@ export async function restoreBrokerType(id: string) {
   const { admin } = await requireAdmin();
   const user = await loadAdminCreatedUser(admin, id);
   if (user.user_metadata.account_type !== 'corretor') throw new Error('Conta não elegível.');
-  await registerBrokerCapacity(admin, id);
+  await registerBrokerCapacity(admin, id, Date.parse(user.created_at) < Date.parse(PROFESSIONAL_QUOTA_START) ? 20 : NEW_PROFESSIONAL_LIMIT);
   const { error } = await admin.from('profiles').update({ account_type: 'corretor' })
     .eq('id', id).eq('role', 'owner').eq('account_type', 'particular').select('id').single();
   if (error) throw new Error(error.message);

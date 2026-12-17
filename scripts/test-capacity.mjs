@@ -11,5 +11,11 @@ registerHooks({
   }
 });
 await import('../lib/listingCapacity.test.ts');
-const migration = readFileSync(new URL('../supabase/admin_broker_capacity.sql', import.meta.url), 'utf8');
-assert.match(migration, /free_limit integer not null default 20\b/);
+const migration = readFileSync(new URL('../supabase/professional_quota_20261218.sql', import.meta.url), 'utf8');
+const { PROFESSIONAL_QUOTA_START, NEW_PROFESSIONAL_LIMIT } = await import('../lib/listingCapacity.ts');
+assert.ok(migration.includes(PROFESSIONAL_QUOTA_START));
+assert.ok(migration.includes('alter column free_limit set default ' + NEW_PROFESSIONAL_LIMIT));
+const creation = readFileSync(new URL('../app/admin/corretores/actions.ts', import.meta.url), 'utf8');
+assert.ok(creation.includes('freeLimit = NEW_PROFESSIONAL_LIMIT'));
+assert.ok(creation.includes('free_limit: freeLimit'));
+assert.ok(creation.includes('ignoreDuplicates: true'));
