@@ -3,6 +3,9 @@ export type SavedSearchFilters = {
   propertyType?: string;
   transaction?: string;
   city?: string;
+  neighborhood?: string;
+  community?: string;
+  code?: string;
   sort?: string;
   minPrice?: string;
   maxPrice?: string;
@@ -26,7 +29,7 @@ export function searchParamsToFilters(searchParams: URLSearchParams): SavedSearc
     'q',
     'propertyType',
     'transaction',
-    'city',
+    'city', 'neighborhood', 'community', 'code',
     'sort',
     'minPrice',
     'maxPrice',
@@ -49,7 +52,7 @@ export function buildAlertLabel(filters: SavedSearchFilters) {
   const parts = [
     filters.transaction,
     filters.propertyType,
-    filters.city,
+    filters.city, filters.neighborhood, filters.community, filters.code,
     filters.minPrice && `de R$ ${filters.minPrice}`,
     filters.maxPrice && `ate R$ ${filters.maxPrice}`,
     filters.bedrooms && `${filters.bedrooms}+ quartos`,

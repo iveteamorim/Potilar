@@ -3,10 +3,14 @@ import { markSearch } from '@/lib/searchIntent';
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { X } from 'lucide-react';
+import { PROPERTY_TYPES } from '@/lib/propertyTypes';
+import { ChevronDown } from 'lucide-react';
 import { cities } from '@/data/cities';
 
 export type Filters = {
+  code: string;
+  neighborhood: string;
+  community: string;
   q: string;
   propertyType: string;
   transaction: string;
@@ -25,6 +29,7 @@ export type Filters = {
 };
 
 const defaultFilters: Filters = {
+  code: '', neighborhood: '', community: '',
   q: '',
   propertyType: '',
   transaction: '',
@@ -42,7 +47,7 @@ const defaultFilters: Filters = {
   virtualTour: ''
 };
 
-export default function PropertyFilters() {
+export default function PropertyFilters({ locations, children }: { locations: string[][]; children?: React.ReactNode }) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -50,6 +55,9 @@ export default function PropertyFilters() {
   const initial = useMemo(() => {
     return {
       propertyType: searchParams.get('propertyType') ?? '',
+      code: searchParams.get('code') ?? '',
+      neighborhood: searchParams.get('neighborhood') ?? '',
+      community: searchParams.get('community') ?? '',
       q: searchParams.get('q') ?? '',
       transaction: searchParams.get('transaction') ?? '',
       city: searchParams.get('city') ?? '',
@@ -68,7 +76,6 @@ export default function PropertyFilters() {
   }, [searchParams]);
 
   const [filters, setFilters] = useState<Filters>(initial);
-  const [showCitySuggestions, setShowCitySuggestions] = useState(false);
 
   useEffect(() => {
     setFilters(initial);
@@ -92,14 +99,13 @@ export default function PropertyFilters() {
   }
 
   function updateParam(key: keyof Filters, value: string, trusted: boolean) {
-    const nextFilters = { ...filters, [key]: value };
+    const nextFilters = { ...filters, code: '', [key]: value };
+    if (key === 'city') nextFilters.neighborhood = '';
+    if (key === 'city' || key === 'neighborhood') nextFilters.community = '';
     setFilters(nextFilters);
     pushParams(nextFilters, trusted);
   }
 
-  function applyAllFilters(event: {isTrusted:boolean}) {
-    pushParams(filters, event.isTrusted);
-  }
 
   function clearFilters() {
     const preservedTransaction = filters.transaction;
@@ -110,244 +116,101 @@ export default function PropertyFilters() {
     router.push(params.toString() ? `${pathname}?${params.toString()}` : pathname);
   }
 
-  function normalizeCity(value: string) {
-    return value
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+  const [showMap, setShowMap] = useState(false);
+  const [byCode, setByCode] = useState(Boolean(initial.code));
+  useEffect(() => setByCode(Boolean(initial.code)), [initial.code]);
+
+  const cityRows = locations.filter(([city]) => !filters.city ||
+    city.localeCompare(filters.city, 'pt-BR', { sensitivity: 'base' }) === 0);
+  const neighborhoods = cityRows.map(row => row[1]);
+  const communities = cityRows.filter(row => !filters.neighborhood || row[1] === filters.neighborhood).map(row => row[2]);
+
+  function dropdown(key: keyof Filters, label: string, values: readonly string[], labels: Record<string,string> = {}) {
+    const choices = Array.from(new Set([...values, filters[key]].filter(Boolean)));
+    if (key === 'community' || key === 'neighborhood') choices.sort((a,b) => a.localeCompare(b,'pt-BR'));
+    return (
+      <label className="relative block">
+        <select aria-label={label} value={filters[key]} disabled={!choices.length}
+          className="h-11 w-full appearance-none rounded-md border border-slate-300 bg-transparent pl-3 pr-9 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900"
+          onChange={event => updateParam(key, event.target.value, event.isTrusted)}>
+          <option value="">{label}</option>
+          {choices.map(value => <option key={value} value={value}>{labels[value] || value}</option>)}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-3 size-5 text-slate-400" />
+      </label>
+    );
   }
-
-  const citySuggestions = useMemo(() => {
-    const query = normalizeCity(filters.city.trim());
-    if (!query) return cities.slice(0, 8);
-    return cities.filter((cityName) => normalizeCity(cityName).includes(query)).slice(0, 8);
-  }, [filters.city]);
-
-  function selectCity(cityName: string, trusted:boolean) {
-    setShowCitySuggestions(false);
-    updateParam('city', cityName, trusted);
-  }
-
-  const activeChips = [
-    filters.city && `Cidade: ${filters.city}`,
-    filters.transaction && `Finalidade: ${filters.transaction}`,
-    filters.propertyType && `Tipo: ${filters.propertyType}`,
-    filters.minPrice && `Min: R$ ${filters.minPrice}`,
-    filters.maxPrice && `Max: R$ ${filters.maxPrice}`,
-    filters.bedrooms && `Quartos: ${filters.bedrooms}+`,
-    filters.bathrooms && `Banheiros: ${filters.bathrooms}+`,
-    filters.parking && `Garagem: ${filters.parking}+`,
-    filters.minArea && `Area: ${filters.minArea}+ m2`,
-    filters.petFriendly === '1' && 'Aceita pet',
-    filters.furnished === '1' && 'Mobiliado',
-    filters.condoIncluded === '1' && 'Condomínio incluso',
-    filters.virtualTour === '1' && 'Com tour virtual'
-  ].filter(Boolean) as string[];
 
   return (
-    <div className="glass-card grid gap-4 p-4 sm:p-6">
-      <div className="relative">
-        <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Cidade</label>
-        <input
-          value={filters.city}
-          onFocus={() => setShowCitySuggestions(true)}
-          onBlur={() => window.setTimeout(() => setShowCitySuggestions(false), 120)}
-          onChange={(event) => {
-            setFilters((prev) => ({ ...prev, city: event.target.value }));
-            setShowCitySuggestions(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') applyAllFilters(event);
-          }}
-          placeholder="Selecionar cidade"
-          className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 pr-10 text-sm dark:border-slate-700 dark:bg-slate-900"
-        />
-        {filters.city && (
-          <button
-            type="button"
-            onClick={(event) => {
-              setShowCitySuggestions(false);
-              updateParam('city', '',event.isTrusted);
-            }}
-            className="absolute right-2 top-[38px] flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-            aria-label="Limpar cidade"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
+    <div className="rounded-lg border border-slate-200 bg-white text-[15px] text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+      <div className="grid grid-cols-2 gap-1">
+        {['Busca','Código'].map((title,i) => (
+          <button type="button" key={title} aria-pressed={byCode === Boolean(i)} onClick={() => setByCode(Boolean(i))}
+            className={byCode === Boolean(i) ? 'h-12 font-semibold text-ocean-700 dark:text-ocean-300' : 'h-12 rounded-t-lg border-b border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800'}>
+            {title}
           </button>
-        )}
-        {showCitySuggestions && citySuggestions.length > 0 && (
-          <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-30 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            {citySuggestions.map((cityName) => (
-              <button
-                key={cityName}
-                type="button"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={(event) => selectCity(cityName, event.isTrusted)}
-                className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-ocean-50 hover:text-ocean-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {cityName}
-              </button>
-            ))}
-          </div>
-        )}
+        ))}
       </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Finalidade</label>
-        <select
-          value={filters.transaction}
-          onChange={(event) => updateParam('transaction', event.target.value, event.isTrusted)}
-          className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        >
-          <option value="">Todas</option>
-          <option value="Aluguel">Aluguel</option>
-          <option value="Compra">Compra</option>
-          <option value="Temporada">Temporada</option>
-        </select>
-      </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Tipo de imóvel</label>
-        <select
-          value={filters.propertyType}
-          onChange={(event) => updateParam('propertyType', event.target.value, event.isTrusted)}
-          className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        >
-          <option value="">Todos os tipos</option>
-          <option value="Casa">Casa</option>
-          <option value="Terreno">Terreno</option>
-          <option value="Apartamento">Apartamento</option>
-          <option value="Kitnet/Conjugado">Kitnet/Conjugado</option>
-          <option value="Ponto comercial">Ponto comercial</option>
-        </select>
-      </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-bold text-slate-900 dark:text-white">Preço</label>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <input
-            value={filters.minPrice}
-            onChange={(event) => updateParam('minPrice', event.target.value, event.isTrusted)}
-            type="number"
-            placeholder="Minimo"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-          />
-          <span className="text-xs font-semibold text-slate-400">ate</span>
-          <input
-            value={filters.maxPrice}
-            onChange={(event) => updateParam('maxPrice', event.target.value, event.isTrusted)}
-            type="number"
-            placeholder="Maximo"
-            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <select
-          value={filters.bedrooms}
-          onChange={(event) => updateParam('bedrooms', event.target.value, event.isTrusted)}
-          className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        >
-          <option value="">Quartos</option>
-          <option value="1">1+</option>
-          <option value="2">2+</option>
-          <option value="3">3+</option>
-        </select>
-        <select
-          value={filters.bathrooms}
-          onChange={(event) => updateParam('bathrooms', event.target.value, event.isTrusted)}
-          className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        >
-          <option value="">Banheiros</option>
-          <option value="1">1+</option>
-          <option value="2">2+</option>
-          <option value="3">3+</option>
-        </select>
-        <select
-          value={filters.parking}
-          onChange={(event) => updateParam('parking', event.target.value, event.isTrusted)}
-          className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        >
-          <option value="">Vagas de garagem</option>
-          <option value="1">1+</option>
-          <option value="2">2+</option>
-        </select>
-        <input
-          value={filters.minArea}
-          onChange={(event) => updateParam('minArea', event.target.value, event.isTrusted)}
-          type="number"
-          min="0"
-          placeholder="Area minima"
-          className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
-        />
-      </div>
-
-      <div className="grid gap-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
-        <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={filters.petFriendly === '1'}
-            onChange={(event) => updateParam('petFriendly', event.target.checked ? '1' : '', event.isTrusted)}
-          />
-          Aceita pet
-        </label>
-        <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={filters.furnished === '1'}
-            onChange={(event) => updateParam('furnished', event.target.checked ? '1' : '', event.isTrusted)}
-          />
-          Mobiliado
-        </label>
-        {(filters.transaction === 'Aluguel' || filters.transaction === '') && (
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={filters.condoIncluded === '1'}
-              onChange={(event) => updateParam('condoIncluded', event.target.checked ? '1' : '', event.isTrusted)}
-            />
-            Condomínio incluso
+      <form className="grid min-w-0 gap-4 p-5" onSubmit={event => {
+        event.preventDefault();
+        pushParams(byCode ? {...defaultFilters, code: filters.code.trim()} : {...filters, code:''}, event.isTrusted);
+      }}>
+        {byCode ? (
+          <label className="grid gap-2">Código do anúncio
+            <input required pattern=".*\S.*" placeholder="Ex. POT-1234ABCD" className="h-11 w-full rounded-md border border-slate-300 bg-transparent px-3"
+              value={filters.code} onChange={e => setFilters({...filters, code:e.target.value})} />
           </label>
-        )}
-        <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={filters.virtualTour === '1'}
-            onChange={(event) => updateParam('virtualTour', event.target.checked ? '1' : '', event.isTrusted)}
-          />
-          Com tour virtual 3D
-        </label>
-      </div>
-
-      {activeChips.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {activeChips.map((chip) => (
-            <span
-              key={chip}
-              className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
-            >
-              {chip}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={applyAllFilters}
-        className="w-full rounded-2xl bg-ocean-700 px-5 py-4 text-sm font-bold text-white transition hover:bg-ocean-800"
-      >
-        Buscar imóveis
-      </button>
-
-      <button
-        type="button"
-        onClick={clearFilters}
-        className="justify-self-center px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-      >
-        Limpar filtros
-      </button>
+        ) : <>
+          {dropdown('transaction','Finalidade',['Compra','Aluguel','Temporada'],{Compra:'Comprar',Aluguel:'Alugar'})}
+          {dropdown('propertyType','Tipo de imóvel',PROPERTY_TYPES)}
+          {dropdown('city','Cidade',cities)}
+          {dropdown('neighborhood','Bairro',neighborhoods)}
+          {dropdown('community','Condomínios',communities)}
+          <fieldset className="min-w-0">
+            <legend className="mb-2">Quartos</legend>
+            <div className="grid grid-cols-4 divide-x divide-slate-300 overflow-hidden rounded-md border border-slate-300 dark:divide-slate-600 dark:border-slate-600">
+              {['1','2','3','4'].map(n => (
+                <button key={n} type="button" aria-pressed={filters.bedrooms === n}
+                  className="h-11 hover:bg-ocean-50 aria-pressed:bg-ocean-700 aria-pressed:text-white dark:hover:bg-ocean-800"
+                  onClick={e => updateParam('bedrooms',filters.bedrooms === n ? '' : n,e.isTrusted)}>{n}+</button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="min-w-0">
+            <legend className="mb-2">{filters.transaction === 'Compra' ? 'Valor de venda' : filters.transaction === 'Aluguel' ? 'Valor do aluguel' : 'Valor do imóvel'}</legend>
+            <div className="grid grid-cols-[52px_minmax(0,1fr)] overflow-hidden rounded-md border border-slate-300 dark:border-slate-600">
+              <span className="row-span-2 grid place-items-center border-r dark:border-slate-600">R$</span>
+              {(['minPrice','maxPrice'] as const).map((key,i) => (
+                <input key={key} type="number" min="0" step="any" inputMode="decimal" aria-label={i ? 'Valor máximo' : 'Valor mínimo'}
+                  placeholder={i ? 'Máximo' : 'Mínimo'} className="h-11 min-w-0 bg-transparent px-3 last:border-t dark:border-slate-600"
+                  value={filters[key]} onChange={e => setFilters({...filters,[key]:e.target.value})} />
+              ))}
+            </div>
+          </fieldset>
+          {children && <label className="flex items-center gap-3">
+            <input type="checkbox" className="size-5 accent-ocean-700" checked={showMap} onChange={event => setShowMap(event.target.checked)} />
+            Buscar no mapa
+          </label>}
+          <details>
+            <summary className="cursor-pointer font-semibold text-ocean-700 dark:text-ocean-300">Mais filtros</summary>
+            <div className="mt-3 grid gap-3">
+              {dropdown('bathrooms','Banheiros',['1','2','3'],{'1':'1+','2':'2+','3':'3+'})}
+              {dropdown('parking','Vagas de garagem',['1','2'],{'1':'1+','2':'2+'})}
+              <input aria-label="Área mínima" type="number" min="0" placeholder="Área mínima (m²)" className="h-11 w-full rounded-md border bg-transparent px-3"
+                value={filters.minArea} onChange={e => setFilters({...filters,minArea:e.target.value})} />
+              {([['petFriendly','Aceita pet'],['furnished','Mobiliado'],['condoIncluded','Condomínio incluso'],['virtualTour','Com tour virtual 3D']] as const).map(([key,title]) => (
+                <label key={key} className="flex items-center gap-2">
+                  <input type="checkbox" checked={filters[key] === '1'} onChange={e => updateParam(key,e.target.checked ? '1' : '',e.isTrusted)} />
+                  {title}
+                </label>
+              ))}
+            </div>
+          </details>
+        </>}
+        <button type="submit" className="h-12 rounded-lg bg-ocean-700 font-bold text-white hover:bg-ocean-800">{byCode ? 'Buscar por código' : 'Buscar imóveis'}</button>
+        <button type="button" onClick={clearFilters} className="text-sm hover:underline">Limpar filtros</button>
+      </form>
+      {showMap && !byCode && children}
     </div>
   );
 }

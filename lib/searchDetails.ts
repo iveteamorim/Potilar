@@ -16,7 +16,7 @@ export function searchDetails(params: Params) {
   const details: Record<string, string> = {};
   const phrase = params.searchMode === 'phrase' ? cleanSearchText(params.searchText) : '';
   if (phrase) details.searchText = phrase;
-  for (const key of ['q', 'city', 'transaction', 'propertyType', 'saleMode']) {
+  for (const key of ['q', 'city', 'neighborhood', 'community', 'code', 'transaction', 'propertyType', 'saleMode']) {
     const value = cleanSearchText(params[key]);
     if (value && !(key === 'q' && phrase)) details[key] = value;
   }
@@ -33,7 +33,7 @@ export function searchDetails(params: Params) {
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 });
 export function describeSearch(d: Record<string, string>) {
-  const filters = [d.transaction, d.propertyType, d.city, d.saleMode];
+  const filters = [d.transaction, d.propertyType, d.city, d.neighborhood, d.community, d.code, d.saleMode];
   if (d.minPrice) filters.push('A partir de ' + money.format(Number(d.minPrice)));
   if (d.maxPrice) filters.push('Até ' + money.format(Number(d.maxPrice)));
   if (d.bedrooms) filters.push(d.bedrooms + '+ quartos');

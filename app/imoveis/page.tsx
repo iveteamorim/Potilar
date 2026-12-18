@@ -80,6 +80,11 @@ function normalizeFilterText(value: string) {
 
 function applyFilters(items: Property[], searchParams: { [key: string]: string | string[] | undefined }) {
   const filtered = items.filter((property) => {
+    const code = typeof searchParams.code === 'string' ? searchParams.code.trim().replace(/^pot-/i,'').toLowerCase() : '';
+    const id = property.id.replace(/^user-/, '').toLowerCase();
+    if (code && code !== id.slice(0,8) && code !== id && code !== property.id.slice(0,8).toLowerCase()) return false;
+    if (searchParams.neighborhood && property.neighborhood !== searchParams.neighborhood) return false;
+    if (searchParams.community && property.community !== searchParams.community) return false;
     const minPrice = Number(searchParams.minPrice ?? 0);
     const maxPrice = Number(searchParams.maxPrice ?? 0);
     const bedrooms = Number(searchParams.bedrooms ?? 0);
@@ -247,6 +252,9 @@ export default async function ImoveisPage({
   } catch {
     searchFailed = true;
   }
+  const locations = approvedListings.map(item => [
+    item.location.split(',')[0].trim(), item.neighborhood || '', item.community || ''
+  ]);
   const receipt = searchReceipt(searchParams, searchFailed ? null : filtered.length);
 
   return (
@@ -259,11 +267,12 @@ export default async function ImoveisPage({
               <Suspense fallback={null}>
                 <SaveSearchAlert />
               </Suspense>
-              <div id="mapa" className="relative overflow-hidden rounded-lg border border-sand-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <PropertyMap items={filtered} height="390px" />
-                <MapModalButton items={filtered} floating />
-              </div>
-              <PropertyFilters />
+              <PropertyFilters locations={locations}>
+                <div id="mapa" className="relative overflow-hidden rounded-lg border border-sand-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <PropertyMap items={filtered} height="390px" />
+                  <MapModalButton items={filtered} floating />
+                </div>
+              </PropertyFilters>
             </div>
           </aside>
 
@@ -279,7 +288,7 @@ export default async function ImoveisPage({
                 <TransactionTabs searchParams={searchParams} />
               </div>
             </div>
-            <MobileListingsControls items={filtered} />
+            <MobileListingsControls locations={locations} items={filtered} />
             <div className="desktop:hidden">
               <Suspense fallback={null}>
                 <SaveSearchAlert />

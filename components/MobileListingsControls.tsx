@@ -8,10 +8,11 @@ import PropertyFilters from '@/components/PropertyFilters';
 import PropertyMap from '@/components/PropertyMapLoader';
 
 type Props = {
+  locations: string[][];
   items: Property[];
 };
 
-export default function MobileListingsControls({ items }: Props) {
+export default function MobileListingsControls({ items, locations }: Props) {
   const [showFilters, setShowFilters] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const searchParams = useSearchParams();
@@ -75,7 +76,7 @@ export default function MobileListingsControls({ items }: Props) {
         </button>
       </div>
 
-      {showFilters && <PropertyFilters />}
+      {showFilters && <PropertyFilters locations={locations} />}
 
       {showMap && (
         <div id="mapa-mobile" className="scroll-mt-24">
