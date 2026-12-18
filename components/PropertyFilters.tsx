@@ -151,6 +151,15 @@ export default function PropertyFilters({ locations, children }: { locations: st
           </button>
         ))}
       </div>
+      {children && !byCode && (
+        <div className="border-b border-slate-200 dark:border-slate-700">
+          <label className="flex cursor-pointer items-center gap-3 px-5 py-4">
+            <input type="checkbox" className="size-5 accent-ocean-700" checked={showMap} onChange={event => setShowMap(event.target.checked)} />
+            Buscar no mapa
+          </label>
+          {showMap && children}
+        </div>
+      )}
       <form className="grid min-w-0 gap-4 p-5" onSubmit={event => {
         event.preventDefault();
         pushParams(byCode ? {...defaultFilters, code: filters.code.trim()} : {...filters, code:''}, event.isTrusted);
@@ -187,10 +196,6 @@ export default function PropertyFilters({ locations, children }: { locations: st
               ))}
             </div>
           </fieldset>
-          {children && <label className="flex items-center gap-3">
-            <input type="checkbox" className="size-5 accent-ocean-700" checked={showMap} onChange={event => setShowMap(event.target.checked)} />
-            Buscar no mapa
-          </label>}
           <details>
             <summary className="cursor-pointer font-semibold text-ocean-700 dark:text-ocean-300">Mais filtros</summary>
             <div className="mt-3 grid gap-3">
@@ -210,7 +215,6 @@ export default function PropertyFilters({ locations, children }: { locations: st
         <button type="submit" className="h-12 rounded-lg bg-ocean-700 font-bold text-white hover:bg-ocean-800">{byCode ? 'Buscar por código' : 'Buscar imóveis'}</button>
         <button type="button" onClick={clearFilters} className="text-sm hover:underline">Limpar filtros</button>
       </form>
-      {showMap && !byCode && children}
     </div>
   );
 }

@@ -76,13 +76,14 @@ export default function MobileListingsControls({ items, locations }: Props) {
         </button>
       </div>
 
-      {showFilters && <PropertyFilters locations={locations} />}
-
       {showMap && (
         <div id="mapa-mobile" className="scroll-mt-24">
           <PropertyMap items={items} height="360px" mapActive />
         </div>
       )}
+
+      {showFilters && <PropertyFilters locations={locations} />}
+
     </div>
   );
 }
