@@ -17,7 +17,7 @@ export default function SocialPoster({ agency, material, image, position }: Prop
     <div className={agency ? "social-art social-agency" : "social-art"}>
       <div className="social-photo">
         {image && <img src={image} alt="" style={{ objectPosition: `${position}% center` }} />}
-        {!agency && <span className="social-badge">{intent}</span>}
+        <span className="social-badge">{intent}</span>
         <div className="social-place">
           <strong style={{ fontSize: Math.min(46, Math.max(22, 810 / title.length)) }}>{title}</strong>
           <span style={{ fontSize: Math.min(15, 790 / place.length) }}>{place}</span>
