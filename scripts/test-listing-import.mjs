@@ -56,8 +56,11 @@ console.log('CSV regression checks passed');
 
 // Guard against deploying the old single-page importer or a default quota again.
 const accountPage = name => readFileSync(new URL('../app/mi-cuenta/' + name + 'page.tsx', import.meta.url), 'utf8');
-const importer = accountPage('importar/');
-for (const id of ['xml', 'planilha', 'portal']) assert.ok(importer.includes("id: '" + id + "'"), id);
+const importer = accountPage('importar/') + readFileSync(new URL('../app/mi-cuenta/importar/ImportTabs.tsx', import.meta.url), 'utf8');
+for (const id of ['xml', 'planilha', 'portal', 'history']) assert.ok(importer.includes("id: '" + id + "'"), id);
+const batchAction = readFileSync(new URL('../app/mi-cuenta/importar/historico/actions.ts', import.meta.url), 'utf8');
+assert.match(batchAction, /if \(!ctx.admin\) throw/);
+assert.match(accountPage('importar/historico/'), /if \(!ctx.admin\)\s*return/);
 assert.doesNotMatch(importer, /PortfolioHeader|Atualizar imóveis|Histórico de importações/);
 assert.match(importer, /aria-current={method === id/);
 assert.match(importer, /<SpreadsheetImportForm[^>]*slots={importableSlots}/);

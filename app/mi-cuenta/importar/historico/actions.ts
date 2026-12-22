@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 
 export async function manage(input: RequestData, confirmation?: string) {
   const ctx = await access();
+  if (!ctx.admin) throw new Error('Acesso restrito à administração.');
   async function run() {
     const { rows, group } = await details(ctx, input.key);
     const slots =

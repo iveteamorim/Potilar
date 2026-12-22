@@ -1,4 +1,6 @@
-﻿import Link from 'next/link';
+import { ImportTabs } from '../ImportTabs';
+import { getListingHref } from '@/lib/listingUrls';
+import Link from 'next/link';
 import { Search, Image as ImageIcon, Pencil } from 'lucide-react';
 import { access, history, details } from '@/lib/importBatches.server';
 import { labels } from '@/lib/importBatches';
@@ -16,6 +18,71 @@ export default async function Page({
   const key = q.lote;
   const detail = key ? await details(ctx, key).catch(() => null) : null;
   const groups = detail ? [detail.group] : key ? [] : await history(ctx);
+  if (!ctx.admin)
+    return (
+      <main className="section-padding">
+        <div className="mx-auto max-w-4xl space-y-6 sm:space-y-9">
+          <Link className="font-semibold text-ocean-700 dark:text-ocean-200" href={key ? path : '/mi-cuenta'}>
+            ← {key ? 'Voltar ao histórico' : 'Voltar para minha conta'}
+          </Link>
+          <h1 className="text-center font-display text-4xl font-bold">
+            {key ? 'Imóveis do lote' : 'Histórico de importações'}
+          </h1>
+          <ImportTabs method="history" />
+          {!groups.length && <p>{key ? 'Lote indisponível.' : 'Você ainda não tem importações.'}</p>}
+          {groups.map((g) => {
+            const counts = new Map<string, number>();
+            for (const row of g.rows) {
+              const status = labels[row.status] || 'Outro';
+              counts.set(status, (counts.get(status) || 0) + 1);
+            }
+            return (
+              <section key={g.key} className="rounded-2xl border p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-semibold">
+                      {new Date(g.date).toLocaleString('pt-BR', {
+                        timeZone: 'America/Fortaleza',
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}{' '}
+                      · {g.source}
+                    </h2>
+                    <p className="mt-1 text-sm">
+                      {g.rows.length} {g.rows.length === 1 ? 'imóvel' : 'imóveis'} ·{' '}
+                      {Array.from(counts, ([s, n]) => s + ' (' + n + ')').join(' · ')}
+                    </p>
+                  </div>
+                  {!detail && (
+                    <Link
+                      className="rounded-xl bg-ocean-800 px-4 py-3 font-semibold text-white"
+                      href={path + '?lote=' + encodeURIComponent(g.key)}
+                    >
+                      Ver imóveis
+                    </Link>
+                  )}
+                </div>
+                {detail && (
+                  <ul className="mt-4 divide-y border-t">
+                    {detail.rows.map((r) => (
+                      <li key={r.id}>
+                        <Link
+                          className="flex flex-wrap items-center justify-between gap-2 py-4"
+                          href={r.status === 'approved' ? getListingHref(r) : '/mi-cuenta/editar/' + r.id}
+                        >
+                          <span className="font-medium underline [overflow-wrap:anywhere]">{r.title}</span>
+                          <span className="text-sm">{labels[r.status] || 'Outro'}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </main>
+    );
   const owners = Array.from(new Set(groups.map((g) => g.owner)));
   const names = new Map<string, string>();
   for (let i = 0; i < owners.length; i += 75) {
