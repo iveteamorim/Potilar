@@ -23,7 +23,7 @@ export function ProfessionalOverviewHeader({ accountLabel, publicPath, listingsP
                   </Link>
                   <Link href={importPath} className="inline-flex items-center gap-2 rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
                     <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                    Importar carteira
+                    Gerenciar carteira
                   </Link>
                   </>}
                 </div>

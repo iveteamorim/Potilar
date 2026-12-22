@@ -43,7 +43,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
     ['Mensagens', '/mi-cuenta/mensagens', MessageCircle, 'default'],
     ['Minha página pública', publicPath, Globe2, 'default'],
     ['Editar perfil público', '/mi-cuenta?secao=perfil-publico', Pencil, 'default'],
-    ['Importar carteira', '/mi-cuenta/importar', FileSpreadsheet, 'default'],
+    ['Gerenciar carteira', '/mi-cuenta/importar', FileSpreadsheet, 'default'],
     [portfolio ? 'Completar perfil de corretor' : 'Dados da conta', profilePath, Pencil, 'default'],
     ['IA e créditos', '/mi-cuenta/creditos', Sparkles, 'ai'],
     ['Pagamentos', '/mi-cuenta/pagamentos', CreditCard, 'default']

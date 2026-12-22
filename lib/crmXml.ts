@@ -87,7 +87,7 @@ function record(fields: Fields, images: string[]) {
     values: {
       title,
       price,
-      images: [...new Set(images)].slice(0, 12),
+      images: [...new Set(images)].slice(0, 10),
       location: city,
       property_type,
       transaction,

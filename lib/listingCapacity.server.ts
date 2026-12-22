@@ -1,3 +1,4 @@
+import {ownerPages} from './ownerPages.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PLANS } from '@/lib/plans';
 import {
@@ -23,26 +24,15 @@ type ProfileCapacityRow = {
 
 export async function loadCapacityListings(userId: string): Promise<CapacityListing[]> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase.from('listings').select(CAPACITY_LISTING_SELECT).eq('owner_id', userId);
 
-  if (!error) {
-    return (data ?? []) as CapacityListing[];
+  const load = (columns:string) => ownerPages((from,to)=>supabase.from('listings')
+    .select(columns).eq('owner_id',userId).order('id').range(from,to));
+  try {
+    return await load(CAPACITY_LISTING_SELECT) as unknown as CapacityListing[];
+  } catch(error) {
+    if(!/publication_kind|column|schema cache/i.test((error as Error).message)) throw error;
+    return await load(CAPACITY_LISTING_SELECT.replace('publication_kind,','')) as unknown as CapacityListing[];
   }
-
-  if (!/publication_kind|column|schema cache/i.test(error.message)) {
-    throw new Error(error.message);
-  }
-
-  const fallback = await supabase
-    .from('listings')
-    .select('id,status,updated_at,created_at,payment_status,payment_confirmed_at,listing_expires_at,payment_amount,is_paid,transaction')
-    .eq('owner_id', userId);
-
-  if (fallback.error) {
-    throw new Error(fallback.error.message);
-  }
-
-  return (fallback.data ?? []) as CapacityListing[];
 }
 
 export async function getAdminBrokerLimit(userId: string, accountType?: string | null) {

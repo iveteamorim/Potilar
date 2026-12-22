@@ -1,7 +1,8 @@
 'use server';
 
 import { publicContactEmail } from '@/lib/publicContactEmail';
-import {syncOwner} from '@/lib/crmSync.server';
+import {ownerPages} from '@/lib/ownerPages.server';
+import {withImportLock,syncOwner} from '@/lib/crmSync.server';
 import {downloadXml} from '@/lib/crmDownload';
 import { hasAdminImportAccess } from '@/lib/adminReturnSession';
 import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
@@ -122,7 +123,7 @@ function getRepeatedTagValues(block: string, names: string[]) {
   }
 
   const urlMatches = block.match(/https?:\/\/[^\s<>"']+\.(?:jpg|jpeg|png|webp)(?:\?[^\s<>"']*)?/gi) ?? [];
-  return Array.from(new Set([...values, ...urlMatches])).slice(0, 12);
+  return Array.from(new Set([...values, ...urlMatches])).slice(0, 10);
 }
 
 function splitXmlItems(xml: string) {
@@ -212,7 +213,7 @@ export async function importListingsFromCsv(formData: FormData) {
         .match(match).eq('images', '{}').is('price_period', null).limit(2);
       if (error || target?.length !== 1) continue;
       const { data: updated } = await supabase.from('listings')
-        .update({ description: row.description, images: row.images, transaction: row.transaction })
+        .update({ description: row.description, images: Array.from(new Set(row.images)).slice(0, 10), transaction: row.transaction })
         .eq('id', target[0].id).match(match).eq('images', '{}').is('price_period', null).select('id');
       if (updated?.length === 1) repaired++;
     }
@@ -220,15 +221,15 @@ export async function importListingsFromCsv(formData: FormData) {
     redirect(`/mi-cuenta/importar?repaired=${repaired}&unchanged=${rows.length - repaired}`);
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'csv');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}`);
 }
 
-async function insertImportedRows(rows: ImportRow[]) {
+async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml' | 'portal') {
   const supabase = createClient();
   const {
-    data: { user }
+    data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
@@ -245,70 +246,107 @@ async function insertImportedRows(rows: ImportRow[]) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const snapshot = await getListingCapacitySnapshot(user.id, profile);
-  const managingBroker = await hasAdminImportAccess(user.id);
-  const unlimited = profile.role === 'admin' || managingBroker;
-  const availableSlots = unlimited ? Infinity : snapshot.importableSlots;
+  return withImportLock(user.id, async () => {
+    const snapshot = await getListingCapacitySnapshot(user.id, profile);
+    const managingBroker = await hasAdminImportAccess(user.id);
+    const unlimited = profile.role === 'admin' || managingBroker;
+    const availableSlots = unlimited ? Infinity : snapshot.importableSlots;
 
-  if (availableSlots <= 0) {
-    redirect(`/mi-cuenta/importar?error=import_limit&limit=${snapshot.coveredLimit}&available=0`);
-  }
+    if (availableSlots <= 0) {
+      redirect(`/mi-cuenta/importar?error=import_limit&limit=${snapshot.coveredLimit}&available=0`);
+    }
 
-  const acceptedRows = unlimited ? rows : rows.slice(0, Math.min(availableSlots, MAX_IMPORT_ROWS));
-  const skipped = rows.length - acceptedRows.length;
+    const existing = await ownerPages((from, to) =>
+      createAdminClient()
+        .from('listings')
+        .select('title,location,transaction,neighborhood,images,description')
+        .eq('owner_id', user.id)
+        .order('id')
+        .range(from, to),
+    );
+    const signature = (
+      title: string,
+      city: string,
+      operation: string,
+      area: string | null,
+      images: string[],
+      description: string,
+    ) =>
+      JSON.stringify([
+        slugify(title),
+        slugify(city),
+        operation,
+        slugify(area || ''),
+        images[0] || description.trim(),
+      ]);
+    const known = new Set(
+      existing.map((r) =>
+        signature(r.title, r.location, r.transaction, r.neighborhood, r.images, r.description || ''),
+      ),
+    );
+    const fresh = rows.filter((r) => {
+      const key = signature(r.title, r.city, r.transaction, r.neighborhood, r.images, r.description);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    const acceptedRows = unlimited ? fresh : fresh.slice(0, Math.min(availableSlots, MAX_IMPORT_ROWS));
+    const skipped = rows.length - acceptedRows.length;
 
-  const now = Date.now();
-  const contactName = profile.company_name || profile.full_name || user.email || 'Anunciante';
-  const email = publicContactEmail(profile.email ?? user.email);
-  const payload = acceptedRows.map((row, index) => ({
-    owner_id: user.id,
-    title: row.title,
-    slug: slugify(`${row.title}-${row.city}-${now}-${index}`),
-    property_type: row.propertyType,
-    transaction: row.transaction,
-    price: row.price,
-    bedrooms: row.bedrooms,
-    bathrooms: row.bathrooms,
-    parking: row.parking,
-    area_sqm: row.areaSqm,
-    location: row.city,
-    neighborhood: row.neighborhood,
-    lat: -5.7945,
-    lng: -35.211,
-    description: row.description,
-    features: [],
-    images: row.images,
-    contact_name: contactName,
-    contact_phone: profile.phone ?? null,
-    contact_whatsapp: profile.phone ?? null,
-    contact_email: email ?? null,
-    contact_methods: profile.phone ? ['whatsapp'] : email ? ['email'] : [],
-    status: 'pending',
-    payment_status: 'not_required',
-    publication_kind: 'free'
-  }));
+    if (!acceptedRows.length) redirect('/mi-cuenta/importar?error=duplicates');
+    const now = Date.now();
+    const contactName = profile.company_name || profile.full_name || user.email || 'Anunciante';
+    const email = publicContactEmail(profile.email ?? user.email);
+    const payload = acceptedRows.map((row, index) => ({
+      owner_id: user.id,
+      title: row.title,
+      slug: slugify(`${row.title}-${row.city}-potilar-${source}-${now}-${index}`),
+      property_type: row.propertyType,
+      transaction: row.transaction,
+      price: row.price,
+      bedrooms: row.bedrooms,
+      bathrooms: row.bathrooms,
+      parking: row.parking,
+      area_sqm: row.areaSqm,
+      location: row.city,
+      neighborhood: row.neighborhood,
+      lat: -5.7945,
+      lng: -35.211,
+      description: row.description,
+      features: [],
+      images: Array.from(new Set(row.images)).slice(0, 10),
+      contact_name: contactName,
+      contact_phone: profile.phone ?? null,
+      contact_whatsapp: profile.phone ?? null,
+      contact_email: email ?? null,
+      contact_methods: profile.phone ? ['whatsapp'] : email ? ['email'] : [],
+      status: 'pending',
+      payment_status: 'not_required',
+      publication_kind: 'free',
+    }));
 
-  // The broker's database session still enforces the plan during admin access.
-  // Only verified administrators can elevate this write, with owner_id fixed above.
-  const writer = unlimited ? createAdminClient() : supabase;
-  let { error } = await writer.from('listings').insert(payload as any);
+    // The broker's database session still enforces the plan during admin access.
+    // Only verified administrators can elevate this write, with owner_id fixed above.
+    const writer = unlimited ? createAdminClient() : supabase;
+    let { error } = await writer.from('listings').insert(payload as any);
 
-  if (error && /publication_kind|column|schema cache/i.test(error.message)) {
-    const legacyPayload = payload.map(({ publication_kind: _kind, ...row }) => row);
-    const retry = await writer.from('listings').insert(legacyPayload as any);
-    error = retry.error;
-  }
+    if (error && /publication_kind|column|schema cache/i.test(error.message)) {
+      const legacyPayload = payload.map(({ publication_kind: _kind, ...row }) => row);
+      const retry = await writer.from('listings').insert(legacyPayload as any);
+      error = retry.error;
+    }
 
-  if (error) {
-    redirect(`/mi-cuenta/importar?error=${encodeURIComponent(error.message)}`);
-  }
+    if (error) {
+      redirect(`/mi-cuenta/importar?error=${encodeURIComponent(error.message)}`);
+    }
 
-  return {
-    imported: acceptedRows.length,
-    skipped,
-    limit: snapshot.coveredLimit,
-    available: availableSlots
-  };
+    return {
+      imported: acceptedRows.length,
+      skipped,
+      limit: snapshot.coveredLimit,
+      available: availableSlots,
+    };
+  });
 }
 
 export async function manageXml(formData:FormData) {
@@ -339,7 +377,7 @@ export async function importListingsFromXml(formData: FormData) {
     redirect('/mi-cuenta/importar?error=xml_empty');
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'xml');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}&source=xml`);
 }
@@ -389,7 +427,7 @@ function parseRowsFromJsonLd(html: string): ImportRow[] {
             parking: 0,
             areaSqm: item.floorSize?.value ? parseNumber(String(item.floorSize.value)) : null,
             description,
-            images: images.map(String).filter((url) => /^https?:\/\//i.test(url)).slice(0, 12)
+            images: images.map(String).filter((url) => /^https?:\/\//i.test(url)).slice(0, 10)
           };
         })
         .filter((row) => row.title && row.city && row.description);
@@ -493,7 +531,7 @@ export async function importListingsFromPortal(formData: FormData) {
     redirect('/mi-cuenta/importar?error=portal_empty');
   }
 
-  const result = await insertImportedRows(rows);
+  const result = await insertImportedRows(rows, 'portal');
   revalidatePath('/mi-cuenta');
   redirect(`/mi-cuenta/importar?success=${result.imported}&skipped=${result.skipped}&limit=${result.limit}&source=portal`);
 }

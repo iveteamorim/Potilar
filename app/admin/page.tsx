@@ -391,6 +391,7 @@ export default async function AdminPage({
           <Link href="/admin/vincular-xml" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
             Vincular anúncios existentes ao XML
           </Link>
+          <Link href="/mi-cuenta/importar/historico" className="rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Histórico de importações</Link>
           <Link href="/admin/corretores" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
             Contas de anunciantes
           </Link>

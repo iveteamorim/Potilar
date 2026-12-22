@@ -1,3 +1,4 @@
+import {ownerPages} from './ownerPages.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import { cache } from 'react';
 import { createHash } from 'node:crypto';
@@ -110,12 +111,11 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
   const xml = await downloadXml(url);
   const rows = parseCrm(xml);
   const source = checkedUrl(url).href;
-  const { data: existing, error: listingError } = await db
+  const existing = await ownerPages((from, to) => db
     .from('listings')
     .select('id,title,location,neighborhood,price,images,status,transaction')
     .eq('owner_id', owner)
-    .limit(1000);
-  if (listingError || existing.length >= 1000) throw Error('xml_storage');
+    .order('id').range(from, to));
   const byId = new Map(existing.map((row) => [row.id, row]));
   const importableSlots = asAdmin || profile.role === 'admin' ? Infinity : (await getListingCapacitySnapshot(owner, profile)).importableSlots;
   const additions = [];
@@ -251,13 +251,12 @@ async function compare(owner: string, raw: string, feed: Feed | null) {
     ...row,
     key: crmId(owner, url, row.code),
   }));
-  const { data, error } = await db
+  const data = await ownerPages((from, to) => db
     .from('listings')
     .select('id,title,location,neighborhood,property_type,transaction,price,area_sqm,bedrooms,images,status')
     .eq('owner_id', owner)
-    .order('id')
-    .limit(1000);
-  if (error || data.length >= 1000) throw Error('xml_storage');
+
+    .order('id').range(from, to));
   const links = feed?.links || {};
   const digest = createHash('sha256')
     .update(JSON.stringify([owner, url, !!feed, links, entries, data]))
@@ -289,4 +288,9 @@ export async function saveLinks(owner: string, raw: string, digest: string, pair
       message: pairs.length + ' vínculo(s) confirmado(s). Atualização na próxima sincronização.',
     });
   });
+}
+
+export async function withImportLock<T>(owner:string, work:()=>Promise<T>) {
+  await ready(true);
+  return locked(owner, work);
 }
