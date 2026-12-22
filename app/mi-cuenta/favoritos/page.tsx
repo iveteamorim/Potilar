@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -45,6 +46,7 @@ export default async function FavoritosPage() {
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-8">
+        <BackToPanel />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Meus favoritos</h1>

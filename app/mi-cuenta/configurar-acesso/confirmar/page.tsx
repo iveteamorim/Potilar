@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { confirmBrokerAccess } from '../actions';
@@ -15,6 +16,7 @@ export default async function ConfirmBrokerAccessPage({ searchParams }: { search
   return (
     <main className="section-padding">
       <section className="glass-card mx-auto max-w-xl space-y-4 p-6">
+        <BackToPanel />
         <h1 className="text-2xl font-semibold">Confirme seu acesso</h1>
         {canConfirm ? (
           <form action={confirmBrokerAccess} className="space-y-4">

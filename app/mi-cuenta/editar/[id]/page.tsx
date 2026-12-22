@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
@@ -57,7 +58,7 @@ export default async function EditOwnerListingPage({ params }: { params: { id: s
     <main className="section-padding">
       <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Minha conta</p>
+          <BackToPanel />
           <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">Editar anúncio</h1>
         </div>
         <ListingEditorForm accountType={owner?.account_type ?? 'particular'} listing={isPortfolioManagerEmail(data.contact_email)

@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import {CourtesyAdmin} from './CourtesyAdmin';
 import { ImportTabs } from '../ImportTabs';
 import { getListingHref } from '@/lib/listingUrls';
@@ -23,9 +24,8 @@ export default async function Page({
     return (
       <main className="section-padding">
         <div className="mx-auto max-w-4xl space-y-6 sm:space-y-9">
-          <Link className="font-semibold text-ocean-700 dark:text-ocean-200" href={key ? path : '/mi-cuenta'}>
-            ← {key ? 'Voltar ao histórico' : 'Voltar para minha conta'}
-          </Link>
+          <BackToPanel />
+          {key && <Link className="ml-4 text-sm underline" href={path}>Voltar ao histórico</Link>}
           <h1 className="text-center font-display text-4xl font-bold">
             {key ? 'Imóveis do lote' : 'Histórico de importações'}
           </h1>

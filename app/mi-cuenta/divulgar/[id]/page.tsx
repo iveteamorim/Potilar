@@ -64,7 +64,7 @@ export default async function ListingShareKitPage({ params }: { params: { id: st
           <div>
             <Link href="/mi-cuenta" className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-700">
               <ArrowLeft className="h-4 w-4" />
-              Voltar para Minha conta
+              Voltar ao painel
             </Link>
             <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-ocean-700">Material de divulgacao</p>
             <h1 className="mt-2 text-4xl font-semibold">Descargar material</h1>

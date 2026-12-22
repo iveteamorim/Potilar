@@ -93,7 +93,7 @@ export default async function PagarPixPage({ params, searchParams }: Props) {
       <div className="mx-auto max-w-4xl space-y-6">
         <div>
           <Link href="/mi-cuenta" className="text-sm font-semibold text-ocean-700">
-            Voltar para Minha conta
+            Voltar ao painel
           </Link>
           <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">Pagamento do anúncio</h1>
         </div>

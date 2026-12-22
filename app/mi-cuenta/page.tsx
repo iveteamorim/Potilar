@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import {Courtesy} from './Courtesy';
 import { getAdminBrokerLimit } from '@/lib/listingCapacity.server';
 import { ProfessionalOverviewHeader, ProfessionalOverviewStats } from './professional-overview';
@@ -542,6 +543,7 @@ export default async function MinhaContaPage({
         aiCreditBalance={aiCreditBalance}
         footer={<LogoutButton />}
       >
+            {!showOverview && <BackToPanel />}
             {showOverview && <ProfessionalOverviewHeader accountLabel={accountLabel} publicPath={publicPath} listingsPath={listingsPath}
               newListingPath={pendingBroker ? undefined : '/anunciar'} importPath={pendingBroker ? undefined : '/mi-cuenta/importar'} />}
 

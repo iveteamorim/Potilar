@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -48,6 +49,7 @@ export default function DemoInternalPage({ params }: Props) {
       <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[260px_1fr] lg:px-8">
         <aside className="h-fit border border-sand-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-sand-200 pb-4 dark:border-slate-800">
+            <BackToPanel className="mb-3" />
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ocean-600">Conta demo</p>
             <h1 className="mt-2 text-xl font-semibold text-slate-950 dark:text-white">{displayName}</h1>
             <p className="mt-1 text-sm font-semibold text-slate-500">{getPlanLabel(profile.professional_plan)}</p>

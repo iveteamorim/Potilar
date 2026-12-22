@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import { redirect } from 'next/navigation';
 import AccountTabs from '@/components/AccountTabs';
 import AlertsManager from '@/components/AlertsManager';
@@ -19,6 +20,7 @@ export default async function AlertasPage() {
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-6">
+        <BackToPanel />
         <div>
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Meus alertas</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">

@@ -15,7 +15,7 @@ export function PortfolioHeader({ method }: { method: string }) {
         className="inline-flex items-center gap-2 text-sm font-semibold text-ocean-700 dark:text-ocean-200"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Voltar para minha conta
+        Voltar ao painel
       </Link>
 
       <header className="text-center">

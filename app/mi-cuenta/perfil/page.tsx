@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import { initialContactMethods } from '@/lib/contactPhone';
 import { ownerPages } from '@/lib/ownerPages.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
@@ -121,7 +122,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-6">
-        {(isProfessional || portfolio) && <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>}
+        <BackToPanel />
         <div>
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Dados da conta</h1>
           {profile?.public_slug && (

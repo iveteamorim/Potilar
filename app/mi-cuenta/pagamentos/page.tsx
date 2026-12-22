@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -85,6 +86,7 @@ export default async function PagamentosPage({
   return (
     <main className="section-padding max-sm:py-8">
       <div className="mx-auto max-w-6xl space-y-7 max-sm:space-y-5">
+        <BackToPanel />
         <div>
           <h1 className="font-display text-[2rem] leading-tight text-ocean-950 dark:text-white sm:text-3xl sm:font-bold">
             Pagamentos
@@ -94,9 +96,7 @@ export default async function PagamentosPage({
           </p>
         </div>
 
-        {isProfessional ? (
-          <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
-        ) : <div className="broker-legacy-credit-tabs"><AccountTabs active="pagamentos" /></div>}
+        {!isProfessional && <div className="broker-legacy-credit-tabs"><AccountTabs active="pagamentos" /></div>}
 
         {searchParams?.pagamento === 'sucesso' && (
           <AccountNotice>Pagamento recebido. A confirmacao pode levar alguns instantes.</AccountNotice>

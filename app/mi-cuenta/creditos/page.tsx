@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -62,6 +63,7 @@ export default async function AiCreditsPage({
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-7">
+        <BackToPanel />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">IA e creditos</h1>

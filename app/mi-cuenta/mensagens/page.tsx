@@ -1,3 +1,4 @@
+import BackToPanel from '@/app/mi-cuenta/BackToPanel';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Check, CheckCheck, Home, MessageSquareMore, Search } from 'lucide-react';
@@ -313,6 +314,7 @@ export default async function MensagensPage({ searchParams }: {
       <div className={selectedThread ? 'mx-auto w-full max-w-6xl lg:px-8' : 'mx-auto flex w-full max-w-6xl flex-col lg:max-w-none lg:flex-1'}>
         <div className={threads.length ? 'hidden' : 'mb-4 flex lg:mx-8 lg:mt-5'}>
           <div>
+            <BackToPanel className="mb-2" />
             <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Mensagens</h1>
           </div>
         </div>
@@ -335,6 +337,7 @@ export default async function MensagensPage({ searchParams }: {
               ? 'hidden rounded-2xl border border-sand-100 shadow-sm dark:border-slate-800 lg:block'
               : 'block rounded-2xl border border-sand-100 dark:border-slate-800 lg:rounded-none lg:border-y-0 lg:border-l-0 lg:border-r' }`}>
               <div className={selectedThread ? "border-b border-sand-100 px-4 py-4 dark:border-slate-800" : "px-4 py-4 lg:px-8 lg:pb-6 lg:pt-7"}>
+                <BackToPanel className="mb-2" />
                 <h1 className={`font-display font-semibold text-slate-950 dark:text-white ${selectedThread ? "text-xl" : "text-2xl lg:text-3xl"}`}>Mensagens</h1>
                 <p className="mt-1 text-sm text-slate-500">{threads.length} conversa{threads.length > 1 ? 's' : ''}</p>
               </div>
@@ -408,6 +411,7 @@ export default async function MensagensPage({ searchParams }: {
 
             {selectedThread && (
               <section className="flex broker-chat-height h-[calc(100dvh-5.5rem)] border-y-0 sm:h-[calc(100dvh-9rem)] sm:rounded-2xl sm:border-y min-h-0 min-w-0 flex-col overflow-hidden border border-sand-100 bg-white dark:border-slate-800 dark:bg-slate-950 lg:rounded-2xl lg:border-y">
+                  <BackToPanel className="shrink-0 px-3 pt-2 lg:hidden" />
                   <div className="flex items-center justify-between gap-2 border-b border-sand-100 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950 sm:gap-3 sm:px-4 sm:py-4">
                     <div className="flex min-w-0 items-center gap-3">
                       <Link href={inboxHref(filter)} className="flex h-9 w-9 items-center justify-center rounded-full border border-sand-200 text-slate-600 lg:hidden" aria-label="Voltar para chats">
