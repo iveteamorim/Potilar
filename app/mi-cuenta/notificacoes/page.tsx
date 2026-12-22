@@ -41,6 +41,7 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
 
   return <main className="section-padding">
     <div className="mx-auto max-w-2xl space-y-4">
+      <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
       <h1 className="text-3xl font-semibold">Notifica&ccedil;&otilde;es</h1>
       {(error || searchParams?.erro) && <p role="alert">N&atilde;o foi poss&iacute;vel atualizar as notifica&ccedil;&otilde;es.</p>}
       <Courtesy owner={user.id} notice/>
