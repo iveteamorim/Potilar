@@ -111,11 +111,9 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   return (
     <main className="section-padding">
       <div className="mx-auto max-w-6xl space-y-6">
+        {(isProfessional || portfolio) && <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>}
         <div>
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Dados da conta</h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            Nome, e-mail, telefone e tipo de conta usados na PotiLar.
-          </p>
           {profile?.public_slug && (
             <p className="mt-3 text-sm font-semibold text-ocean-700">
               Sua página:{' '}
@@ -125,10 +123,9 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
             </p>
           )}
         </div>
-        {isProfessional || portfolio ? (
-          <Link href="/mi-cuenta" className="inline-flex text-sm font-semibold text-ocean-700 dark:text-ocean-200">Voltar ao painel</Link>
-        ) : <div className="broker-legacy-credit-tabs"><AccountTabs active="perfil" /></div>}
-        {(isProfessional || sub || portfolio) && <section id="assinatura" className="scroll-mt-24 space-y-3 rounded-2xl border border-ocean-200 p-5 text-sm">
+        {!isProfessional && !portfolio && <div className="broker-legacy-credit-tabs"><AccountTabs active="perfil" /></div>}
+        <ProfileEditorForm
+          subscription={(isProfessional || sub || portfolio) && <section id="assinatura" className="scroll-mt-24 space-y-3 rounded-2xl border border-ocean-200 p-5 text-sm">
           <h2 className="text-xl font-semibold">Minha assinatura</h2>
           {subError ? <p role="alert">Não foi possível consultar a assinatura. Tente novamente.</p> :
             !sub || !plan ? <Link href="/planos#planos" className="underline">Ver planos mensais</Link> : <>
@@ -152,7 +149,6 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
             </details>}
           </>}
         </section>}
-        <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
           contactEmail={publicContactEmail(user.user_metadata?.public_listing_email)}
           initialMethods={Array.isArray(user.user_metadata?.listing_contact_methods) ? user.user_metadata.listing_contact_methods : undefined}

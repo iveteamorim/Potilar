@@ -15,6 +15,7 @@ type Props = {
   publicSlug: string;
   accountType: string;
   userId: string;
+  subscription?: ReactNode;
   professionalFields?: ReactNode;
 };
 
@@ -33,6 +34,7 @@ export default function ProfileEditorForm({
   publicSlug,
   accountType,
   userId,
+  subscription,
   professionalFields
 }: Props) {
   const router = useRouter();
@@ -208,10 +210,11 @@ export default function ProfileEditorForm({
         {professionalFields}
       </div>
 
+      {subscription}
       {isProfessional && (
         <form onSubmit={handlePublicSubmit} className="glass-card space-y-4 p-6">
           <div>
-            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Endereco publico</label>
+            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Endereço público</label>
             <div className="mt-2 flex min-w-0 flex-col gap-2 text-sm text-slate-500 sm:flex-row sm:items-center">
               <span>potilar.com.br{getPublicProfilePath('')}</span>
               <input
