@@ -633,9 +633,9 @@ export default async function MinhaContaPage({
                 <ul className="divide-y divide-sand-200 dark:divide-slate-800">
                   {overviewListings.slice(0, 3).map(listing => (
                     <li key={listing.id} className="flex items-center gap-4 py-2">
-                      <div className="grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand-100 text-slate-500 xl:w-36">
+                      <div className="grid aspect-[4/3] w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand-100 text-slate-500 sm:w-[120px] dark:bg-slate-800">
                         {listing.image ? (
-                          <ListingImage src={listing.image} alt="" width={144} height={56} unoptimized className="h-14 w-full object-cover" />
+                          <ListingImage src={listing.image} alt="" width={120} height={90} unoptimized className="h-full w-full object-contain" />
                         ) : <Home aria-hidden="true" className="h-6 w-6" />}
                       </div>
                       <div className="min-w-0 flex-1">
