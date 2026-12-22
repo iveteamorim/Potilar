@@ -19,6 +19,7 @@ import {
   Share2,
   Store
 } from 'lucide-react';
+import SocialPoster from './SocialPoster';
 import ListingQrCode from '@/components/ListingQrCode';
 import type { ListingMaterialPayload, ListingMaterialSpec } from '@/lib/listingMaterial';
 import './ListingMaterialStudio.css';
@@ -152,6 +153,7 @@ export default function ListingMaterialStudio({ material }: { material: ListingM
   const previewKey = `${target}-${model}-${size.widthMm}x${size.heightMm}`;
   const isCampaign = model === 'premium' || model === 'agency';
   const isDigital = target === 'social';
+  const socialPoster = isDigital && model === 'premium';
   const busy = downloading !== null;
 
   function getExportPixels() {
@@ -232,7 +234,7 @@ export default function ListingMaterialStudio({ material }: { material: ListingM
       width,
       height,
       pixelRatio: 1,
-      cacheBust: true,
+      cacheBust: !socialPoster,
       backgroundColor: '#ffffff'
     });
   }
@@ -545,7 +547,8 @@ export default function ListingMaterialStudio({ material }: { material: ListingM
                 </>
               )}
 
-              {isCampaign && (
+              {socialPoster && <SocialPoster material={material} image={selectedImage} position={imagePosition} />}
+              {isCampaign && !socialPoster && (
                 <>
                   <div className="campaign-hero">
                     {selectedImage ? (

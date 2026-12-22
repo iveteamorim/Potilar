@@ -16,6 +16,7 @@ export type ListingMaterialSource = {
   bathrooms?: number | null;
   parking?: number | null;
   area_sqm?: number | null;
+  neighborhood?: string | null;
   location?: string | null;
   features?: string[] | string | null;
   video_url?: string | null;
@@ -27,6 +28,7 @@ export type ListingMaterialPayload = {
   headline: string;
   subtitle: string;
   location: string;
+  neighborhood?: string;
   city: string;
   price: string;
   priceCaption: string;
@@ -295,6 +297,7 @@ export function buildListingMaterial(input: {
     intent: getListingIntent(listing.transaction),
     headline,
     subtitle: '',
+    neighborhood: listing.neighborhood?.trim() || undefined,
     location: formatMaterialLocation(listing.location),
     city,
     price: formatListingMaterialPrice(listing.price, period),

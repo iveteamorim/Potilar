@@ -1341,3 +1341,54 @@
     height: 100% !important;
   }
 }
+
+/* Premium social artwork uses the studio's 520px design width. */
+.property-poster--social.property-poster--premium { border: 0; position: relative; }
+.social-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr 162px;
+  background: #051126;
+  color: white;
+  font-family: var(--font-jakarta), Arial, sans-serif;
+  text-align: left;
+  line-height: 1.15;
+}
+.social-photo { position: relative; overflow: hidden; background: #22354c; }
+.social-photo > img { width: 100%; height: 100%; position: absolute; object-fit: cover; }
+.social-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 55%, rgba(3,12,30,.19) 68%, rgba(3,12,30,.86));
+}
+.social-badge {
+  position: absolute;
+  top: 25px;
+  left: 28px;
+  padding: 5px 13px 6px 16px;
+  background: #1c6428;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+.social-place { position: absolute; z-index: 1; bottom: 18px; left: 28px; right: 24px; }
+.social-place strong { display: block; font-weight: 800; letter-spacing: -.05em; line-height: 1.08; overflow-wrap: anywhere; }
+.social-place span { display: block; margin-top: 5px; font-size: 15px; font-weight: 600; }
+.social-strip { display: grid; grid-template-columns: 330px 1fr; align-items: center; }
+.social-info { padding: 0 24px 0 28px; }
+.social-info strong { display: block; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
+.social-info > div { margin-top: 16px; padding-top: 13px; border-top: 1px solid white; font-weight: 600; white-space: pre; }
+.social-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-left: 1px solid #8a93a3;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 4px;
+}
+.social-code { background: white; width: 72px; height: 72px; padding: 4px; border-radius: 5px; }
+.social-code img { width: 100%; height: 100%; }
+.social-link > svg { margin-top: 6px; }

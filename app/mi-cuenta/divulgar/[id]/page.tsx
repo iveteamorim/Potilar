@@ -5,7 +5,7 @@ import ListingMaterialStudio from '@/components/ListingMaterialStudio';
 import { BASE_URL } from '@/lib/config';
 import { normalizeListingImageUrl } from '@/lib/imageUrls';
 import { buildListingMaterial } from '@/lib/listingMaterial';
-import { slugify } from '@/lib/slugify';
+import { getListingHref } from '@/lib/listingUrls';
 import { createClient } from '@/lib/supabase/server';
 
 type ListingShareRow = {
@@ -20,6 +20,7 @@ type ListingShareRow = {
   bathrooms?: number | null;
   parking?: number | null;
   area_sqm?: number | null;
+  neighborhood?: string | null;
   location?: string | null;
   features?: string[] | null;
   video_url?: string | null;
@@ -29,11 +30,8 @@ type ListingShareRow = {
 };
 
 const LISTING_SELECT =
-  'id,owner_id,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,area_sqm,location,features,video_url,images,contact_phone,contact_whatsapp';
+  'id,owner_id,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,features,video_url,images,contact_phone,contact_whatsapp';
 
-function getListingHref(listing: ListingShareRow) {
-  return `/imoveis/${slugify(`${listing.title}-${listing.location ?? ''}-${listing.id}`)}`;
-}
 
 export default async function ListingShareKitPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -52,7 +50,7 @@ export default async function ListingShareKitPage({ params }: { params: { id: st
   if (error || !data) notFound();
 
   const listing = data as ListingShareRow;
-  const listingHref = getListingHref(listing);
+  const listingHref = getListingHref({ id: listing.id, slug: '' });
   const publicUrl = `${BASE_URL}${listingHref}`;
   const image = normalizeListingImageUrl(listing.images?.[0] ?? '');
   const images = (listing.images ?? []).map((item) => normalizeListingImageUrl(item));
