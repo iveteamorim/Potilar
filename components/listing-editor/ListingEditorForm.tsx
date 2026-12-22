@@ -3,7 +3,7 @@
 import ListingPriceField from '@/components/ListingPriceField';
 import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
 
-import Image from 'next/image';
+import ListingImage from '@/components/ListingImage';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Save, Sparkles, Upload, X } from 'lucide-react';
@@ -653,7 +653,7 @@ export default function ListingEditorForm({
           {images.map((image, index) => (
             <div key={image} className="space-y-2">
               <div className="relative aspect-square overflow-hidden rounded-xl bg-sand-100">
-                <Image src={image} alt={title} fill className="object-cover" />
+                <ListingImage src={image} alt={title} fill className="object-cover" />
                 {index === 0 && <span className="absolute left-2 top-2 rounded-full bg-ocean-600 px-2 py-1 text-[10px] font-semibold text-white">Principal</span>}
               </div>
               <button type="button" onClick={() => setImages((current) => current.filter((item) => item !== image))} className="w-full rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">

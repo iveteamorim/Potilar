@@ -5,7 +5,7 @@ import { getProfileListings, getPublicProfileBanner } from '@/lib/publicProfileL
 import MobileBrokerPanel from '@/components/MobileBrokerPanel';
 import ProfessionalDashboard from './professional-dashboard';
 ﻿import type { Metadata } from 'next';
-import Image from 'next/image';
+import ListingImage from '@/components/ListingImage';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BarChart3, Bath, BedDouble, Bell, Car, Check, Clock3, CreditCard, ExternalLink, Eye, FileSpreadsheet, Globe2, Heart, Home, MessageCircle, MoreVertical, Pause, Pencil, Plus, Ruler, Search, Share2, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react';
@@ -635,7 +635,7 @@ export default async function MinhaContaPage({
                     <li key={listing.id} className="flex items-center gap-4 py-2">
                       <div className="grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand-100 text-slate-500 xl:w-36">
                         {listing.image ? (
-                          <Image src={listing.image} alt="" width={144} height={56} unoptimized className="h-14 w-full object-cover" />
+                          <ListingImage src={listing.image} alt="" width={144} height={56} unoptimized className="h-14 w-full object-cover" />
                         ) : <Home aria-hidden="true" className="h-6 w-6" />}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -1038,7 +1038,7 @@ export default async function MinhaContaPage({
                 <div>
                   <div className="relative h-[200px] overflow-hidden rounded-lg bg-sand-100">
                     {coverImage ? (
-                      <Image src={coverImage} alt={listing.title} fill className="object-cover" />
+                      <ListingImage src={coverImage} alt={listing.title} fill className="object-cover" />
                     ) : (
                       <div className="flex h-full min-h-48 items-center justify-center text-sm font-semibold text-slate-400">
                         Sem foto

@@ -1,7 +1,7 @@
 import BulkApproval from './BulkApproval';
 import { canBulkApprove } from '@/lib/bulkApproval';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import ListingImage from '@/components/ListingImage';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { fillMissingCreciFromAuth } from '@/lib/creciFromAuth';
@@ -499,7 +499,7 @@ export default async function AdminPage({
               <summary className="grid cursor-pointer list-none gap-3 p-3 sm:grid-cols-[72px_1fr_auto] sm:items-center [&::-webkit-details-marker]:hidden">
                 <div className="relative h-16 w-full overflow-hidden rounded-lg bg-sand-100 sm:w-18 dark:bg-slate-900">
                   {listing.images?.[0] && (
-                    <Image src={listing.images[0]} alt={listing.title} fill className="object-cover" />
+                    <ListingImage unoptimized src={listing.images[0]} alt={listing.title} fill className="object-cover" />
                   )}
                 </div>
                 <div className="min-w-0 space-y-2">
@@ -800,7 +800,7 @@ export default async function AdminPage({
                             <input type="hidden" name="id" value={listing.id} />
                             <input type="hidden" name="image_url" value={image} />
                             <div className="relative aspect-square overflow-hidden rounded-xl bg-sand-100">
-                              <Image src={image} alt={listing.title} fill className="object-cover" />
+                              <ListingImage unoptimized src={image} alt={listing.title} fill className="object-cover" />
                               {index === 0 && (
                                 <span className="absolute left-1 top-1 rounded-full bg-ocean-600 px-2 py-1 text-[10px] font-semibold text-white">
                                   Principal

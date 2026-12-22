@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
+import ListingImage from '@/components/ListingImage';
 import { useRouter } from 'next/navigation';
 import L from 'leaflet';
 import { BedDouble, Bath, MapPin, X } from 'lucide-react';
@@ -399,7 +399,7 @@ export default function PropertyMap({
               {selectedImage.startsWith('data:') || selectedImage.startsWith('blob:') ? (
                 <img src={selectedImage} alt="" className="h-full w-full object-cover" />
               ) : (
-                <Image src={selectedImage} alt="" fill className="object-cover" sizes="80px" />
+                <ListingImage src={selectedImage} alt="" fill className="object-cover" sizes="80px" />
               )}
             </div>
             <div className="min-w-0 flex-1 pr-7">
