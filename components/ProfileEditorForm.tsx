@@ -10,6 +10,7 @@ type Props = {
   fullName: string;
   email?: string;
   contactEmail?: string;
+  initialMethods?: string[];
   phone: string;
   publicSlug: string;
   accountType: string;
@@ -27,6 +28,7 @@ export default function ProfileEditorForm({
   fullName,
   email,
   contactEmail,
+  initialMethods,
   phone,
   publicSlug,
   accountType,
@@ -36,6 +38,8 @@ export default function ProfileEditorForm({
   const router = useRouter();
   const isProfessional = accountType === 'corretor' || accountType === 'imobiliaria';
 
+  const [methods, setMethods] = useState<string[]>(initialMethods ?? []);
+  const [configured, setConfigured] = useState(initialMethods !== undefined);
   const [name, setName] = useState(fullName);
   const [accountEmail, setAccountEmail] = useState(email ?? contactEmail ?? '');
   const [accountPhone, setAccountPhone] = useState(phone ? formatContactPhoneInput(phone) : '');
@@ -48,10 +52,14 @@ export default function ProfileEditorForm({
 
   const [saved, setSaved] = useState({ name, accountEmail, accountPhone });
 
-  async function saveAccount(field: 'name' | 'phone' | 'email' | 'both') {
+  async function saveAccount(field: 'name' | 'phone' | 'email' | 'both' | 'channels') {
+    const includePhone = field === 'channels' && (methods.includes('phone') || methods.includes('whatsapp'));
+    const includeEmail = field === 'channels' && methods.includes('email') && email === undefined;
     const changes = {
+      ...(field === 'channels' ? { contact_methods: methods } : {}),
+      ...(includeEmail ? { contact_email: accountEmail } : {}),
       ...(field === 'name' || field === 'both' ? { full_name: name } : {}),
-      ...(field === 'phone' || field === 'both' ? { phone: accountPhone } : {}),
+      ...(includePhone || field === 'phone' || field === 'both' ? { phone: accountPhone } : {}),
       ...(field === 'email' ? email === undefined ? { contact_email: accountEmail } : { email: accountEmail } : {})
     };
     setAccountLoading(true);
@@ -65,9 +73,10 @@ export default function ProfileEditorForm({
       setSaved(previous => ({
         name: changes.full_name ?? previous.name,
         accountPhone: changes.phone ?? previous.accountPhone,
-        accountEmail: field === 'email' ? accountEmail : previous.accountEmail
+        accountEmail: field === 'email' || includeEmail ? accountEmail : previous.accountEmail
       }));
-      setAccountStatus(payload.emailConfirmationSent ? 'Confirme a alteração no novo e-mail.' :
+      if (field === 'channels') setConfigured(true);
+      setAccountStatus(field === 'channels' ? 'Preferências salvas para todos os anúncios.' : payload.emailConfirmationSent ? 'Confirme a alteração no novo e-mail.' :
         field === 'email' ? 'E-mail de contato atualizado.' : field === 'name' ? 'Nome salvo.' :
         field === 'phone' ? 'Telefone salvo.' : 'Nome e telefone salvos.');
       router.refresh();
@@ -78,7 +87,7 @@ export default function ProfileEditorForm({
     }
   }
 
-  function saveButton(field: 'name' | 'phone' | 'email' | 'both', label: string) {
+  function saveButton(field: 'name' | 'phone' | 'email' | 'both' | 'channels', label: string) {
     return <button type="button" disabled={accountLoading} onClick={() => saveAccount(field)}
       className="mt-2 text-sm font-bold text-ocean-700 hover:underline disabled:opacity-50 dark:text-ocean-100">{label}</button>;
   }
@@ -158,7 +167,7 @@ export default function ProfileEditorForm({
                 className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
               <p className="mt-1 text-xs text-slate-500">{email === undefined
-                ? 'Aparece nas fichas sem outro contato ou com e-mail interno. Não altera seu acesso.'
+                ? 'Não altera seu acesso.'
                 : 'Alterações precisam de confirmação no novo e-mail.'}</p>
               {accountEmail !== saved.accountEmail && saveButton('email', 'Salvar e-mail')}
             </div>
@@ -178,6 +187,30 @@ export default function ProfileEditorForm({
           </div>
 
           {name !== saved.name && accountPhone !== saved.accountPhone && saveButton('both', 'Salvar nome e telefone')}
+          <fieldset className="space-y-3 border-t border-sand-200 pt-5" disabled={accountLoading}>
+            <legend className="pr-3 font-semibold">Como quer receber contatos?</legend>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              A seleção vale para seu perfil público e todos os anúncios atuais e futuros. Telefone e WhatsApp usam o número acima.
+            </p>
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              {([['phone', 'Telefone'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail']] as const).map(([key, label]) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" className="h-5 w-5 accent-ocean-700" checked={methods.includes(key)}
+                    onChange={event => {
+                      setAccountStatus('');
+                      setMethods(event.target.checked ? [...methods, key] : methods.filter(item => item !== key));
+                    }} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {!configured && <p className="text-sm">Até salvar, cada anúncio mantém seus próprios contatos.</p>}
+            {methods.includes('email') && email !== undefined && <p className="text-sm">Seu e-mail de acesso confirmado será público: {email}</p>}
+            {!methods.length && <p className="text-sm">Salvar sem marcar opções oculta os três canais. O chat da PotiLar continua disponível.</p>}
+            <button type="button" onClick={() => saveAccount('channels')} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
+              Salvar para todos os anúncios
+            </button>
+          </fieldset>
           <p role="status" className="text-sm font-semibold text-ocean-700">{accountLoading ? 'Salvando...' : accountStatus}</p>
         </section>
         {professionalFields}

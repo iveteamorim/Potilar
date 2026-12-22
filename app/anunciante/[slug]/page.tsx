@@ -1,3 +1,4 @@
+import { ownerContacts } from '@/lib/ownerContacts.server';
 import { whatsappHrefFor } from '@/lib/contactPhone';
 import { slugify } from '@/lib/slugify';
 import { getProfileListings, getPublicProfileBanner } from '@/lib/publicProfileListings.server';
@@ -179,8 +180,9 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
     Boolean(profileBio) && profileBio?.toLowerCase() !== accountLabel.toLowerCase();
   const profileLocation = getProfileLocation(listings);
   const creciLabel = profile.creci?.trim() ? formatCreciLabel(profile.creci) : null;
-  const phone = profile.phone?.replace(/\D/g, '');
-  const whatsappHref = whatsappHrefFor(profile.phone, 'Olá, vi seu perfil na PotiLar e gostaria de conversar sobre imóveis.');
+  const selection = profile.id ? (await ownerContacts(profile.id))?.selected : null;
+  const phone = (selection ? selection.contactPhone : profile.phone)?.replace(/\D/g, '');
+  const whatsappHref = whatsappHrefFor(selection ? selection.contactWhatsapp : profile.phone, 'Olá, vi seu perfil na PotiLar e gostaria de conversar sobre imóveis.');
   const heroImage = getPublicProfileBanner(profile.banner_image_url, listings);
   const profileImage = getProfileImage(profile);
   const selectedType = normalizeSearchValue(searchParams?.tipo) || 'todos';
@@ -365,7 +367,7 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
                   })}
                 </div>
               </div>
-              <div className="flex flex-nowrap items-center justify-center gap-3 lg:justify-end">
+              <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-end">
                 {whatsappHref ? (
                   <a
                     href={whatsappHref}
@@ -377,6 +379,9 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
                     WhatsApp
                   </a>
                 ) : null}
+                {selection?.contactEmail && (
+                  <a className="rounded-2xl border px-5 py-3 text-sm font-bold" href={`mailto:${selection.contactEmail}`}>E-mail</a>
+                )}
                 {phone ? (
                   <RevealPhoneButton
                     phone={phone}

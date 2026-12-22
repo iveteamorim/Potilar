@@ -1,3 +1,4 @@
+import { applyOwnerContacts } from './ownerContacts.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Property } from '@/data/properties';
 import { fillMissingCreciFromAuth } from '@/lib/creciFromAuth';
@@ -130,8 +131,9 @@ export async function enrichPublicListings(supabase: SupabaseClient, properties:
   }
 
   try {
-    return await attachAdvertiserProfiles(supabase, enriched);
+    enriched = await attachAdvertiserProfiles(supabase, enriched);
   } catch {
-    return enriched;
+    // Contact preferences still apply when profile enrichment fails.
   }
+  return applyOwnerContacts(enriched);
 }

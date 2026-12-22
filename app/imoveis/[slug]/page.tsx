@@ -1,5 +1,5 @@
 import { publicContactEmail } from '@/lib/publicContactEmail';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { ownerContacts } from '@/lib/ownerContacts.server';
 import { whatsappHrefFor } from '@/lib/contactPhone';
 import { cache } from 'react';
 import type { Metadata } from 'next';
@@ -112,16 +112,9 @@ const getProperty = cache(async function getProperty(slug: string): Promise<Prop
     const allowFallback = methods.includes('email') ||
       (!methods.length && !data.contact_phone && !data.contact_whatsapp);
     let email = publicContactEmail(typeof data.contact_email === 'string' ? data.contact_email : null, methods);
-    if (!email && typeof data.owner_id === 'string' && allowFallback) {
-      try {
-        const owner = await createAdminClient().auth.admin.getUserById(data.owner_id);
-        email = publicContactEmail(owner.data.user?.user_metadata?.public_listing_email);
-      } catch {
-        // A missing optional contact must not prevent the listing from loading.
-      }
-    }
-
-    return listingRowToProperty({
+    const contacts = typeof data.owner_id === 'string' ? await ownerContacts(data.owner_id) : null;
+    if (!email && allowFallback) email = contacts?.legacyEmail;
+    const property = listingRowToProperty({
       ...data,
       contact_email: email ?? null,
       video_url: videoUrl,
@@ -138,6 +131,7 @@ const getProperty = cache(async function getProperty(slug: string): Promise<Prop
       created_at: data.created_at ?? null,
       updated_at: data.updated_at ?? null
     } as Parameters<typeof listingRowToProperty>[0]);
+    return contacts?.selected ? { ...property, ...contacts.selected } : property;
   } catch {
     return null;
   }

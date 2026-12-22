@@ -1,3 +1,4 @@
+import { channels } from '@/lib/ownerContacts.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
@@ -7,6 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 
 type ProfileAccountBody = {
+  contact_methods?: string[];
   full_name?: string | null;
   contact_email?: string | null;
   email?: string | null;
@@ -47,6 +49,25 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Informe o telefone com DDI, por exemplo +55 84 96972-4141 ou +55 84 3443-5655.' }, { status: 400 });
   }
 
+  const methods = body.contact_methods;
+  if (methods !== undefined && (!Array.isArray(methods) || methods.some(key => !channels.includes(key)))) {
+    return NextResponse.json({ error: 'Escolha formas de contato válidas.' }, { status: 400 });
+  }
+  const metadata: Record<string, unknown> = {};
+  if (methods) {
+    const needsPhone = methods.includes('phone') || methods.includes('whatsapp');
+    if (needsPhone && !phone) return NextResponse.json({ error: 'Informe o número para telefone ou WhatsApp.' }, { status: 400 });
+    const address = managed ? contactEmail : user.email_confirmed_at ? publicContactEmail(user.email) : undefined;
+    if (methods.includes('email') && !address) return NextResponse.json({ error: 'Informe um e-mail válido para receber contatos.' }, { status: 400 });
+    metadata.listing_contact_methods = [...new Set(methods)];
+    metadata.public_listing_phone = needsPhone ? phone : null;
+    if (!managed) metadata.public_listing_email = methods.includes('email') ? address : null;
+  } else if (body.phone !== undefined && Array.isArray(user.user_metadata?.listing_contact_methods)
+    && user.user_metadata.listing_contact_methods.some((key: string) => key === 'phone' || key === 'whatsapp')) {
+    metadata.public_listing_phone = phone || null;
+  }
+  if (editContact) metadata.public_listing_email = contactEmail || null;
+
   const changes: { full_name?: string; phone?: string | null } = {};
   if (body.full_name !== undefined) changes.full_name = fullName;
   if (body.phone !== undefined) changes.phone = phone || null;
@@ -55,9 +76,9 @@ export async function PATCH(request: Request) {
     if (error) return NextResponse.json({ error: 'Não foi possível salvar os dados.' }, { status: 500 });
   }
 
-  if (editContact) {
-    const { error } = await supabase.auth.updateUser({ data: { public_listing_email: contactEmail || null } });
-    if (error) return NextResponse.json({ error: 'Não foi possível salvar o e-mail de contato.' }, { status: 500 });
+  if (Object.keys(metadata).length) {
+    const { error } = await supabase.auth.updateUser({ data: metadata });
+    if (error) return NextResponse.json({ error: 'Não foi possível salvar as preferências de contato.' }, { status: 500 });
   }
 
   let emailConfirmationSent = false;

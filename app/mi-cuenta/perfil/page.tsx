@@ -154,7 +154,8 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         </section>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
-          contactEmail={hideEmail ? publicContactEmail(user.user_metadata?.public_listing_email) : undefined}
+          contactEmail={publicContactEmail(user.user_metadata?.public_listing_email)}
+          initialMethods={Array.isArray(user.user_metadata?.listing_contact_methods) ? user.user_metadata.listing_contact_methods : undefined}
           email={hideEmail ? undefined : user.email ?? ''}
           phone={profile?.phone ?? ''}
           publicSlug={publicSlug}
