@@ -1,3 +1,5 @@
+import { publicContactEmail } from '@/lib/publicContactEmail';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { whatsappHrefFor } from '@/lib/contactPhone';
 import { cache } from 'react';
 import type { Metadata } from 'next';
@@ -106,8 +108,22 @@ const getProperty = cache(async function getProperty(slug: string): Promise<Prop
       }
     }
 
+    const methods = Array.isArray(data.contact_methods) ? data.contact_methods : [];
+    const allowFallback = methods.includes('email') ||
+      (!methods.length && !data.contact_phone && !data.contact_whatsapp);
+    let email = publicContactEmail(typeof data.contact_email === 'string' ? data.contact_email : null, methods);
+    if (!email && typeof data.owner_id === 'string' && allowFallback) {
+      try {
+        const owner = await createAdminClient().auth.admin.getUserById(data.owner_id);
+        email = publicContactEmail(owner.data.user?.user_metadata?.public_listing_email);
+      } catch {
+        // A missing optional contact must not prevent the listing from loading.
+      }
+    }
+
     return listingRowToProperty({
       ...data,
+      contact_email: email ?? null,
       video_url: videoUrl,
       tour_url: tourUrl,
       owner_id: data.owner_id ?? null,

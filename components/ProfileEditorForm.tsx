@@ -9,6 +9,7 @@ import { slugify } from '@/lib/slugify';
 type Props = {
   fullName: string;
   email?: string;
+  contactEmail?: string;
   phone: string;
   publicSlug: string;
   accountType: string;
@@ -25,6 +26,7 @@ function getAccountTypeLabel(accountType: string) {
 export default function ProfileEditorForm({
   fullName,
   email,
+  contactEmail,
   phone,
   publicSlug,
   accountType,
@@ -35,7 +37,7 @@ export default function ProfileEditorForm({
   const isProfessional = accountType === 'corretor' || accountType === 'imobiliaria';
 
   const [name, setName] = useState(fullName);
-  const [accountEmail, setAccountEmail] = useState(email ?? '');
+  const [accountEmail, setAccountEmail] = useState(email ?? contactEmail ?? '');
   const [accountPhone, setAccountPhone] = useState(phone ? formatContactPhoneInput(phone) : '');
   const [accountStatus, setAccountStatus] = useState('');
   const [accountLoading, setAccountLoading] = useState(false);
@@ -44,35 +46,41 @@ export default function ProfileEditorForm({
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function handleAccountSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [saved, setSaved] = useState({ name, accountEmail, accountPhone });
+
+  async function saveAccount(field: 'name' | 'phone' | 'email' | 'both') {
+    const changes = {
+      ...(field === 'name' || field === 'both' ? { full_name: name } : {}),
+      ...(field === 'phone' || field === 'both' ? { phone: accountPhone } : {}),
+      ...(field === 'email' ? email === undefined ? { contact_email: accountEmail } : { email: accountEmail } : {})
+    };
     setAccountLoading(true);
     setAccountStatus('');
-
-    const response = await fetch('/api/profile/account', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        full_name: name,
-        ...(email === undefined ? {} : { email: accountEmail }),
-        phone: accountPhone
-      })
-    });
-
-    const payload = await response.json();
-    setAccountLoading(false);
-
-    if (!response.ok) {
-      setAccountStatus(payload.error ?? 'Nao foi possivel salvar os dados.');
-      return;
+    try {
+      const response = await fetch('/api/profile/account', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes)
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar.');
+      setSaved(previous => ({
+        name: changes.full_name ?? previous.name,
+        accountPhone: changes.phone ?? previous.accountPhone,
+        accountEmail: field === 'email' ? accountEmail : previous.accountEmail
+      }));
+      setAccountStatus(payload.emailConfirmationSent ? 'Confirme a alteração no novo e-mail.' :
+        field === 'email' ? 'E-mail de contato atualizado.' : field === 'name' ? 'Nome salvo.' :
+        field === 'phone' ? 'Telefone salvo.' : 'Nome e telefone salvos.');
+      router.refresh();
+    } catch (error) {
+      setAccountStatus(error instanceof Error ? error.message : 'Não foi possível salvar.');
+    } finally {
+      setAccountLoading(false);
     }
+  }
 
-    setAccountStatus(
-      payload.emailConfirmationSent
-        ? 'Dados salvos. Enviamos a confirmacao para o novo email.'
-        : 'Dados salvos.'
-    );
-    router.refresh();
+  function saveButton(field: 'name' | 'phone' | 'email' | 'both', label: string) {
+    return <button type="button" disabled={accountLoading} onClick={() => saveAccount(field)}
+      className="mt-2 text-sm font-bold text-ocean-700 hover:underline disabled:opacity-50 dark:text-ocean-100">{label}</button>;
   }
 
   async function handlePublicSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -112,11 +120,11 @@ export default function ProfileEditorForm({
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
       <div className="glass-card space-y-5 p-6">
-        <form onSubmit={handleAccountSubmit} className="space-y-5">
+        <section className="space-y-5">
           <div>
             <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Dados da conta</h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {email === undefined ? 'Atualize seu nome e telefone.' : 'Se alterar o e-mail, confirme a mudança com o código enviado.'}
+              Salve cada alteração separadamente.
             </p>
           </div>
 
@@ -128,6 +136,7 @@ export default function ProfileEditorForm({
                 onChange={(event) => setName(event.target.value)}
                 className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
+              {name !== saved.name && saveButton('name', 'Salvar nome')}
             </div>
 
             <div>
@@ -139,17 +148,20 @@ export default function ProfileEditorForm({
               />
             </div>
 
-            {email !== undefined && (
+
             <div>
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Email</label>
+              <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">{email === undefined ? 'E-mail de contato (opcional)' : 'E-mail de acesso'}</label>
               <input
                 type="email"
                 value={accountEmail}
                 onChange={(event) => setAccountEmail(event.target.value)}
                 className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
+              <p className="mt-1 text-xs text-slate-500">{email === undefined
+                ? 'Aparece nas fichas sem outro contato ou com e-mail interno. Não altera seu acesso.'
+                : 'Alterações precisam de confirmação no novo e-mail.'}</p>
+              {accountEmail !== saved.accountEmail && saveButton('email', 'Salvar e-mail')}
             </div>
-            )}
 
             <div>
               <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">Telefone</label>
@@ -161,14 +173,13 @@ export default function ProfileEditorForm({
                 maxLength={20}
                 className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900"
               />
+              {accountPhone !== saved.accountPhone && saveButton('phone', 'Salvar telefone')}
             </div>
           </div>
 
-          {accountStatus && <p className="text-sm font-semibold text-ocean-700">{accountStatus}</p>}
-          <button type="submit" disabled={accountLoading} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-            {accountLoading ? 'Salvando...' : 'Salvar dados'}
-          </button>
-        </form>
+          {name !== saved.name && accountPhone !== saved.accountPhone && saveButton('both', 'Salvar nome e telefone')}
+          <p role="status" className="text-sm font-semibold text-ocean-700">{accountLoading ? 'Salvando...' : accountStatus}</p>
+        </section>
         {professionalFields}
       </div>
 

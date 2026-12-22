@@ -1,3 +1,4 @@
+import { publicContactEmail } from '@/lib/publicContactEmail';
 import { getProfessionalPlan, formatPlanPrice } from '@/lib/plans';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
@@ -113,7 +114,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         <div>
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Dados da conta</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            {hideEmail ? 'Nome, telefone e tipo de conta usados na PotiLar.' : 'Nome, e-mail, telefone e tipo de conta usados na PotiLar.'}
+            Nome, e-mail, telefone e tipo de conta usados na PotiLar.
           </p>
           {profile?.public_slug && (
             <p className="mt-3 text-sm font-semibold text-ocean-700">
@@ -153,6 +154,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         </section>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
+          contactEmail={hideEmail ? publicContactEmail(user.user_metadata?.public_listing_email) : undefined}
           email={hideEmail ? undefined : user.email ?? ''}
           phone={profile?.phone ?? ''}
           publicSlug={publicSlug}

@@ -1,3 +1,4 @@
+import { publicContactEmail } from '@/lib/publicContactEmail';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import { NextResponse } from 'next/server';
@@ -7,6 +8,7 @@ import { isValidContactPhone, normalizeContactPhone } from '@/lib/contactPhone';
 
 type ProfileAccountBody = {
   full_name?: string | null;
+  contact_email?: string | null;
   email?: string | null;
   phone?: string | null;
 };
@@ -23,11 +25,17 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json()) as ProfileAccountBody;
   const fullName = String(body.full_name ?? '').trim();
-  const editEmail = body.email !== undefined && !isAdminCreatedBroker(user) && !isPortfolioManagerEmail(user.email);
+  const managed = isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email);
+  const editEmail = body.email !== undefined && !managed;
+  const editContact = managed && body.contact_email !== undefined;
+  const contactEmail = String(body.contact_email ?? '').trim();
+  if (editContact && contactEmail && (contactEmail.length > 254 || !publicContactEmail(contactEmail))) {
+    return NextResponse.json({ error: 'Informe um e-mail de contato válido.' }, { status: 400 });
+  }
   const nextEmail = String(body.email ?? '').trim().toLowerCase();
   const phone = normalizeContactPhone(String(body.phone ?? ''));
 
-  if (!fullName) {
+  if (body.full_name !== undefined && !fullName) {
     return NextResponse.json({ error: 'Informe seu nome.' }, { status: 400 });
   }
 
@@ -39,16 +47,17 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Informe o telefone com DDI, por exemplo +55 84 96972-4141 ou +55 84 3443-5655.' }, { status: 400 });
   }
 
-  const { error: profileError } = await supabase
-    .from('profiles')
-    .update({
-      full_name: fullName,
-      phone: phone || null
-    })
-    .eq('id', user.id);
+  const changes: { full_name?: string; phone?: string | null } = {};
+  if (body.full_name !== undefined) changes.full_name = fullName;
+  if (body.phone !== undefined) changes.phone = phone || null;
+  if (Object.keys(changes).length) {
+    const { error } = await supabase.from('profiles').update(changes).eq('id', user.id).select('id').single();
+    if (error) return NextResponse.json({ error: 'Não foi possível salvar os dados.' }, { status: 500 });
+  }
 
-  if (profileError) {
-    return NextResponse.json({ error: 'Não foi possível salvar os dados.' }, { status: 500 });
+  if (editContact) {
+    const { error } = await supabase.auth.updateUser({ data: { public_listing_email: contactEmail || null } });
+    if (error) return NextResponse.json({ error: 'Não foi possível salvar o e-mail de contato.' }, { status: 500 });
   }
 
   let emailConfirmationSent = false;
