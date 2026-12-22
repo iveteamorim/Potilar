@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { manageXml, importListingsFromCsv, importListingsFromPortal, importListingsFromXml } from './actions';
+import { manageXml, importListingsFromCsv, importListingsFromXml } from './actions';
 import { SpreadsheetImportForm } from './SpreadsheetImportForm';
 
 export const metadata: Metadata = {
@@ -34,9 +34,6 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
   if (error === 'xml_url') return 'Informe uma URL XML publica e valida.';
   if (error === 'xml_fetch') return 'Nao conseguimos acessar essa URL XML. Verifique se o link esta publico e tente novamente.';
   if (error === 'xml_empty') return 'Nao encontramos imoveis reconheciveis nesse XML. Confirme se o feed contem anuncios ativos.';
-  if (error === 'portal_url') return 'Informe uma URL publica valida de um portal compativel.';
-  if (error === 'portal_fetch') return 'Nao conseguimos acessar esse portal automaticamente. Alguns portais bloqueiam leitura externa; neste caso use XML ou planilha.';
-  if (error === 'portal_empty') return 'O portal abriu, mas nao trouxe dados suficientes para importar com seguranca. O melhor caminho e usar XML ou planilha.';
   if (error === 'empty') return 'Nao encontramos linhas validas na planilha. Verifique cabecalho, separadores e campos obrigatorios.';
   return 'Nao foi possivel importar. Revise os dados ou tente importar menos anuncios por vez.';
 }
@@ -67,13 +64,11 @@ export default async function ImportarPage({
   const unlimited = profile.role === 'admin' || managingBroker;
   const importableSlots = unlimited ? Infinity : (await getListingCapacitySnapshot(user.id, profile)).importableSlots;
   const errorMessage = unlimited && searchParams?.error === 'csv' ? 'Confira as colunas e os dados da planilha.' : getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
-  const portalImportNeedsFallback = searchParams?.error === 'portal_fetch' || searchParams?.error === 'portal_empty';
 
   const requestedMethod = searchParams?.source ??
-    (searchParams?.error?.startsWith('portal_') ? 'portal' : searchParams?.repaired || searchParams?.error === 'csv' || searchParams?.error === 'empty' || searchParams?.success ? 'planilha' : 'xml');
-  const method = requestedMethod === 'planilha' || requestedMethod === 'portal' ? requestedMethod : 'xml';
+    (searchParams?.repaired || searchParams?.error === 'csv' || searchParams?.error === 'empty' || searchParams?.success ? 'planilha' : 'xml');
+  const method = requestedMethod === 'planilha' ? requestedMethod : 'xml';
   const feed=method==='xml'?await feedSummary(user.id).catch(()=>undefined):null;
-  const isPortal = method === 'portal';
 
   return (
     <main className="section-padding">
@@ -102,7 +97,7 @@ export default async function ImportarPage({
             )}
             {searchParams?.success && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-                {searchParams.success} anúncios importados por {searchParams.source === 'xml' ? 'XML' : searchParams.source === 'portal' ? 'portal' : 'planilha'} e enviados para revisão.
+                {searchParams.success} anúncios importados por {searchParams.source === 'xml' ? 'XML' : 'planilha'} e enviados para revisão.
                 {searchParams.skipped && Number(searchParams.skipped) > 0
                   ? ` Os ${searchParams.skipped} restantes ficaram de fora por duplicidade ou pelo limite de importação. Nenhuma cobrança foi criada.`
                   : ''}
@@ -121,16 +116,6 @@ export default async function ImportarPage({
               </div>
             )}
 
-            {portalImportNeedsFallback && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-900">
-                <p className="font-semibold">Importacao por portal pode depender do site de origem.</p>
-                <p className="mt-1">
-                  Para uma carga mais rapida e confiavel, solicite ao seu CRM ou portal a URL do XML, ou exporte os anuncios em Excel/CSV e cole na area de planilha.
-                </p>
-              </div>
-            )}
-
-
         <section className="rounded-xl border border-sand-200 bg-white p-4 sm:p-7 dark:border-slate-700 dark:bg-slate-900">
           {feed===undefined ? <p role="alert">{getErrorMessage('xml_storage')}</p> : feed ? (
             <div className="space-y-3">
@@ -146,25 +131,25 @@ export default async function ImportarPage({
           ) : method === 'planilha' ? (
             <SpreadsheetImportForm canRepair={managingBroker} slots={importableSlots} action={importListingsFromCsv} />
           ) : (
-            <form action={isPortal ? importListingsFromPortal : importListingsFromXml} className="space-y-4">
+            <form action={importListingsFromXml} className="space-y-4">
               <div>
-                <label htmlFor="import-url" className="font-bold sm:text-lg text-slate-950 dark:text-white">{isPortal ? 'Link da página' : 'URL do XML'}</label>
+                <label htmlFor="import-url" className="font-bold sm:text-lg text-slate-950 dark:text-white">URL do XML</label>
                 <p id="import-url-help" className="mt-1 text-sm sm:text-base text-slate-600 dark:text-slate-300">
-                  {isPortal ? 'Cole o link público do seu catálogo em outro portal.' : 'Use o link gerado pelo seu site ou CRM.'}
+                  Use o link gerado pelo seu site ou CRM.
                 </p>
               </div>
-              {!isPortal && <div className="space-y-1">
+              <div className="space-y-1">
                 <label className="flex items-center gap-2 font-semibold"><input type="checkbox" defaultChecked={searchParams?.conectar === '1'} name="action" value="connect" />Sincronizar automaticamente a cada 6 horas</label>
                 <p className="text-sm">Use códigos únicos no XML. Novos imóveis vão para revisão dentro da sua cota. Atualizamos preços e fotos e pausamos anúncios vendidos, alugados ou retirados pelo CRM. Anúncios antigos não são vinculados automaticamente.</p>
-              </div>}
+              </div>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <input id="import-url" name={isPortal ? 'url' : 'xml_url'} type="url" required aria-describedby="import-url-help"
-                  placeholder={isPortal ? 'https://www.portalimobiliario.com.br/seu-perfil' : 'https://seusite.com.br/imoveis.xml'}
+                <input id="import-url" name="xml_url" type="url" required aria-describedby="import-url-help"
+                  placeholder="https://seusite.com.br/imoveis.xml"
                   className="min-h-12 sm:text-base min-w-0 flex-1 rounded-xl border border-sand-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
                 <button type="submit" className="inline-flex min-h-12 sm:px-7 sm:text-base shrink-0 items-center justify-center gap-2 rounded-xl bg-ocean-700 px-4 text-sm font-semibold text-white hover:bg-ocean-800">
                   <Upload className="h-4 w-4" aria-hidden="true" />
-                  {isPortal ? 'Verificar e importar' : 'Importar XML'}
+                  Importar XML
                 </button>
               </div>
             </form>

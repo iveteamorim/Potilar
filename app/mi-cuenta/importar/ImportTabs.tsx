@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { FileSpreadsheet, Globe2, History, Link2 } from 'lucide-react';
+import { FileSpreadsheet, History, Link2 } from 'lucide-react';
 const methods = [
   { id: 'xml', title: 'Link XML', Icon: Link2 },
   { id: 'planilha', title: 'Planilha', Icon: FileSpreadsheet },
-  { id: 'portal', title: 'Link de outro portal', Icon: Globe2 },
   { id: 'history', title: 'Histórico', Icon: History },
 ] as const;
 
@@ -11,7 +10,7 @@ export function ImportTabs({ method }: { method: string }) {
   return (
     <nav
       aria-label="M&eacute;todos de importa&ccedil;&atilde;o"
-      className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-sand-200 overflow-hidden rounded-xl border border-sand-200 dark:divide-slate-700 dark:border-slate-700"
+      className="grid grid-cols-3 divide-x divide-sand-200 overflow-hidden rounded-xl border border-sand-200 dark:divide-slate-700 dark:border-slate-700"
     >
       {methods.map(({ id, title, Icon }) => (
         <Link

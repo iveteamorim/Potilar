@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { ArrowLeft, FileSpreadsheet, Globe2, Link2, History, RefreshCw } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, Link2, History, RefreshCw } from 'lucide-react';
 const methods = [
   { id: 'xml', title: 'Link XML', Icon: Link2 },
   { id: 'planilha', title: 'Planilha', Icon: FileSpreadsheet },
-  { id: 'portal', title: 'Link de outro portal', Icon: Globe2 },
   { id: 'update', title: 'Atualizar imóveis', Icon: RefreshCw },
   { id: 'history', title: 'Histórico', Icon: History },
 ] as const;
