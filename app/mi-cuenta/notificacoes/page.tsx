@@ -5,20 +5,38 @@ import { createClient } from '@/lib/supabase/server';
 import { needsXmlNotice } from '@/lib/crmSync.server';
 import { dismissXmlNotice, openBrokerNotification } from './actions';
 
-type Notice = { id: string; title: string; body: string; at: string; read: boolean; href: string };
+import ReadApprovals from './ReadApprovals';
+import { isApproval, noticeLimit, type Notice } from './notices';
 
 export default async function BrokerNotifications({ searchParams }: { searchParams?: { erro?: string } }) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login?next=/mi-cuenta/notificacoes');
   const [{ data, error }, { data: profile }] = await Promise.all([
-    supabase.rpc('get_broker_notifications', { p_limit: 100 }),
+    supabase.rpc('get_broker_notifications', { p_limit: noticeLimit }),
     supabase.from('profiles').select('account_type,creci').eq('id', user.id).maybeSingle()
   ]);
   const pendingDocuments = profile ? await hasProfessionalDocumentNotice(user, profile) : false;
   const pendingXml = await needsXmlNotice(user.id, profile?.account_type);
   const documents = profile?.account_type === 'imobiliaria' ? 'CNPJ e CRECI PJ' : 'CPF e CRECI';
   const items = (data?.items ?? []) as Notice[];
+
+  const history = items.filter(item => item.read && isApproval(item));
+  const visible = items.filter(item => !item.read || !isApproval(item));
+  const unreadIds = visible.filter(item => !item.read && isApproval(item)).map(item => item.id);
+  const renderNotice = (item: Notice) => (
+    <article key={item.id} className={`space-y-2 rounded-xl border border-sand-200 p-4 dark:border-slate-800 ${item.read ? '' : 'bg-ocean-50 dark:bg-slate-900'}`}>
+          <h2 className="font-semibold">{item.title}</h2>
+          <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+          <p className="text-xs text-slate-500">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Fortaleza' }).format(new Date(item.at))}</p>
+          {(!item.read || item.href !== '/mi-cuenta/notificacoes') && <form action={openBrokerNotification}>
+            <input type="hidden" name="id" value={item.id} />
+            <button type="submit" className="text-sm font-semibold text-ocean-700 underline">
+              {item.href === '/mi-cuenta/notificacoes' ? 'Marcar como lido' : 'Ver detalhes'}
+            </button>
+          </form>}
+        </article>
+  );
 
   return <main className="section-padding">
     <div className="mx-auto max-w-2xl space-y-4">
@@ -49,19 +67,16 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
         </article>
       )}
       {!error && !pendingDocuments && !pendingXml && items.length === 0 && <p>Voc&ecirc; ainda n&atilde;o tem notifica&ccedil;&otilde;es.</p>}
-      {items.map(item => (
-        <article key={item.id} className={`space-y-2 rounded-xl border border-sand-200 p-4 dark:border-slate-800 ${item.read ? '' : 'bg-ocean-50 dark:bg-slate-900'}`}>
-          <h2 className="font-semibold">{item.title}</h2>
-          <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
-          <p className="text-xs text-slate-500">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Fortaleza' }).format(new Date(item.at))}</p>
-          {(!item.read || item.href !== '/mi-cuenta/notificacoes') && <form action={openBrokerNotification}>
-            <input type="hidden" name="id" value={item.id} />
-            <button type="submit" className="text-sm font-semibold text-ocean-700 underline">
-              {item.href === '/mi-cuenta/notificacoes' ? 'Marcar como lido' : 'Ver detalhes'}
-            </button>
-          </form>}
-        </article>
-      ))}
+      {unreadIds.length > 0 && <ReadApprovals ids={unreadIds} />}
+      {visible.map(renderNotice)}
+      {history.length > 0 && (
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm font-semibold text-ocean-700 dark:text-ocean-100">
+            Aprovações lidas ({history.length})
+          </summary>
+          {history.map(renderNotice)}
+        </details>
+      )}
     </div>
   </main>;
 }
