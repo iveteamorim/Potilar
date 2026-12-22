@@ -327,7 +327,11 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
                   ) : null}
                 </div>
                 <h1 className="mt-2 font-sans text-3xl font-extrabold leading-none text-slate-950 dark:text-white sm:text-4xl">
-                  {displayName}
+                  {displayName}{creciLabel && profile.creci_verified === true && (
+                    <span className="whitespace-nowrap" role="img" aria-label="CRECI verificado" title="CRECI verificado">
+                      &nbsp;<BadgeCheck aria-hidden="true" className="inline-block h-[0.8em] w-[0.8em] align-[-0.06em] fill-blue-500 text-white" strokeWidth={2} />
+                    </span>
+                  )}
                 </h1>
                 <p className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">
                   {listings.length} imóvel{listings.length === 1 ? '' : 's'} ativo{listings.length === 1 ? '' : 's'}
