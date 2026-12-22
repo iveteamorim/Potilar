@@ -37,7 +37,7 @@ export function SpreadsheetImportForm({
   const hasRows = total > 0;
 
   return (
-    <form action={action} className="mt-5 grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)_160px] lg:items-end">
+    <form action={action} className="mt-5 grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start">
       <div className="rounded-2xl border border-dashed border-ocean-200 bg-ocean-50/60 p-4 text-sm text-ocean-900 dark:border-ocean-900 dark:bg-ocean-950/30 dark:text-ocean-100">
         <Table2 className="h-7 w-7" />
         <p className="mt-3 font-semibold">Como importar</p>
@@ -89,26 +89,28 @@ export function SpreadsheetImportForm({
             </li>)}
           </ol>
         </div>}
-      </div>
-
-      <div className="flex flex-col justify-end gap-3">
-        <button
-          type="submit"
-          disabled={disabled || !count || !!preview.error}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-        >
-          <Upload className="h-4 w-4" />
-          {count && !preview.error ? `Importar ${count}`.trim() : 'Importar planilha'}
-        </button>
-        {canRepair && (
-          <div className="text-xs text-slate-600 dark:text-slate-300">
-            <button type="submit" name="mode" value="repair" disabled={!hasRows || !!preview.error || disabled}
-              className="mb-2 w-full rounded-xl border p-3 font-semibold disabled:opacity-50">
-              Recuperar importação
+        <div className={`mt-4 grid items-start gap-3 ${canRepair ? 'sm:grid-cols-2' : 'sm:max-w-xs'}`}>
+          <div>
+            <button
+              type="submit"
+              disabled={disabled || !count || !!preview.error}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+            >
+              <Upload className="h-4 w-4" />
+              {count && !preview.error ? `Importar ${count}`.trim() : 'Importar planilha'}
             </button>
-            Admin · Restaura fotos, descrição e operação apenas em anúncios pendentes sem fotos com descrição cortada na primeira vírgula. Não cria anúncios nem usa vagas.
+            {canRepair && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Cria novos anúncios e usa uma vaga por imóvel.</p>}
           </div>
-        )}
+          {canRepair && (
+            <div className="text-xs text-slate-600 dark:text-slate-300">
+              <button type="submit" name="mode" value="repair" disabled={!hasRows || !!preview.error || disabled}
+                className="mb-2 min-h-12 w-full rounded-2xl border px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                Corrigir importação anterior
+              </button>
+              Admin · Corrige anúncios pendentes sem fotos cuja descrição foi cortada na primeira vírgula. Restaura as fotos, a descrição e o tipo de operação sem usar vagas.
+            </div>
+          )}
+        </div>
       </div>
     </form>
   );
