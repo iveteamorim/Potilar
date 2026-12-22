@@ -187,28 +187,33 @@ export default function ProfileEditorForm({
           </div>
 
           {name !== saved.name && accountPhone !== saved.accountPhone && saveButton('both', 'Salvar nome e telefone')}
-          <fieldset className="space-y-3 border-t border-sand-200 pt-5" disabled={accountLoading}>
-            <legend className="pr-3 font-semibold">Como quer receber contatos?</legend>
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
-              {([['phone', 'Telefone'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail']] as const).map(([key, label]) => (
-                <label key={key} className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-                  <input type="checkbox" className="h-5 w-5 accent-ocean-700" checked={methods.includes(key)}
-                    onChange={event => {
-                      setAccountStatus('');
-                      setMethods(event.target.checked ? [...methods, key] : methods.filter(item => item !== key));
-                    }} />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <button type="button" onClick={() => saveAccount('channels')} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-              Salvar para todos os anúncios
-            </button>
-          </fieldset>
+          <form id="preferencias-contato" noValidate onSubmit={event => {
+            event.preventDefault();
+            if (!accountLoading) void saveAccount('channels');
+          }}>
+            <fieldset className="space-y-3 border-t border-sand-200 pt-5" disabled={accountLoading}>
+              <legend className="pr-3 font-semibold">Marque seu contato preferido</legend>
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                {([['phone', 'Telefone'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail']] as const).map(([key, label]) => (
+                  <label key={key} className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" className="h-5 w-5 accent-ocean-700" checked={methods.includes(key)}
+                      onChange={event => {
+                        setAccountStatus('');
+                        setMethods(event.target.checked ? [...methods, key] : methods.filter(item => item !== key));
+                      }} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <button type="submit" form="preferencias-contato" formNoValidate className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
+                Salvar para todos os anúncios
+              </button>
+            </fieldset>
+          </form>
           <p role="status" className="text-sm font-semibold text-ocean-700">{accountLoading ? 'Salvando...' : accountStatus}</p>
         </section>
-        {professionalFields}
       </div>
+      {professionalFields}
 
       {subscription}
       {isProfessional && (

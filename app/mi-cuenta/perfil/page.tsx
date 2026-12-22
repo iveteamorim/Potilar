@@ -83,18 +83,18 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   const end = sub?.current_period_ends_at && Date.parse(sub.current_period_ends_at) > Date.now()
     ? new Date(sub.current_period_ends_at).toLocaleString('pt-BR',{timeZone:'America/Fortaleza',dateStyle:'short',timeStyle:'short'}) : null;
   const professionalFields = (isProfessional || portfolio) && (
-    <form id="documentos" action={saveProfessionalCredentials} className="space-y-3 border-t border-sand-200 pt-4 dark:border-slate-700">
+    <form id="documentos" action={saveProfessionalCredentials} noValidate className="glass-card space-y-3 p-6">
     <h2 className="text-sm font-semibold">Dados profissionais</h2>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-sm font-semibold">
         {documentLabel}
-        {!document && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
+        {!document && searchParams?.documentos === 'invalidos' && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
         <input name="document" defaultValue={document} inputMode="numeric" autoComplete="off"
           required maxLength={18} className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
       </label>
       <label className="block text-sm font-semibold">
         {creciLabel}
-        {!creci && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
+        {!creci && searchParams?.documentos === 'invalidos' && <span className="ml-2 text-xs text-red-700 dark:text-red-300">Atenção: preencha</span>}
         <input name="creci" defaultValue={creci} required minLength={3} maxLength={40}
           className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-900" />
         {creci && <span className="mt-1 block text-xs text-slate-500">
@@ -104,7 +104,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
     </div>
     {searchParams?.documentos === 'invalidos' && <p role="alert" className="text-sm text-red-700">Confira o {documentLabel} e o {creciLabel}.</p>}
     {searchParams?.documentos === 'salvos' && <p role="status" className="text-sm text-green-700">Dados profissionais salvos.</p>}
-    <button className="rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-800 dark:border-ocean-900 dark:text-ocean-200">Salvar dados profissionais</button>
+    <button type="submit" form="documentos" className="rounded-xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-800 dark:border-ocean-900 dark:text-ocean-200">Salvar dados profissionais</button>
   </form>
   );
 
