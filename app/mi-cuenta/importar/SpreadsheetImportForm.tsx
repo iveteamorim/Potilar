@@ -31,7 +31,8 @@ export function SpreadsheetImportForm({
   disabled?: boolean;
 }) {
   const [value, setValue] = useState('');
-  const preview = useMemo(() => parseSpreadsheet(value), [value]);
+  const unlimited = slots === Infinity;
+  const preview = useMemo(() => parseSpreadsheet(value, unlimited), [value, unlimited]);
   const total = preview.rows.length;
   const count = Math.min(total, slots);
   const hasRows = total > 0;
@@ -77,7 +78,7 @@ export function SpreadsheetImportForm({
           className="mt-2 w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 font-mono text-xs text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-ocean-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-600"
         />
 
-        <p className="mt-2 text-sm" role="status">{Number.isFinite(slots) && (slots ? slots + " vaga(s) disponíveis" : "Sem vagas disponíveis no plano atual.")}</p>
+        <p className="mt-2 text-sm" role="status">{unlimited ? "Admin · Importação sem limite de imóveis." : (slots ? slots + " vaga(s) disponíveis" : "Sem vagas disponíveis no plano atual.")}</p>
         {preview.error && <p role="alert" className="mt-2 text-sm text-red-700">{preview.error}</p>}
         {hasRows && <div className="mt-3 text-sm">
           <p>{total} imóvel(is) na planilha. {preview.rows.filter(r => !r.listing.images.length).length} sem foto.</p>
@@ -99,7 +100,7 @@ export function SpreadsheetImportForm({
               <Upload className="h-4 w-4" />
               {count && !preview.error ? `Importar ${count}`.trim() : 'Importar planilha'}
             </button>
-            {canRepair && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Cria novos anúncios e usa uma vaga por imóvel.</p>}
+            {unlimited && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Cria novos anúncios sem aplicar o limite do plano.</p>}
           </div>
           {canRepair && (
             <div className="text-xs text-slate-600 dark:text-slate-300">

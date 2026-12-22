@@ -59,16 +59,17 @@ export default async function ImportarPage({
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('account_type,professional_plan')
+    .select('role,account_type,professional_plan')
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
+  if (!profile || (profile.role !== 'admin' && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
     redirect('/mi-cuenta');
   }
 
-  const { importableSlots } = await getListingCapacitySnapshot(user.id, profile);
-  const errorMessage = getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
+  const unlimited = profile.role === 'admin' || !!readAdminReturnSession();
+  const importableSlots = unlimited ? Infinity : (await getListingCapacitySnapshot(user.id, profile)).importableSlots;
+  const errorMessage = unlimited && searchParams?.error === 'csv' ? 'Confira as colunas e os dados da planilha.' : getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
   const portalImportNeedsFallback = searchParams?.error === 'portal_fetch' || searchParams?.error === 'portal_empty';
 
   const requestedMethod = searchParams?.source ??

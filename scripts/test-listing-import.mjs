@@ -44,6 +44,11 @@ for (const value of ['Sob consulta', ' SOB CONSULTA ', 'sob   consulta']) {
 for (const badPrice of ['0','-1','R$ 0','abc','Sob consulta 123']) {
   assert.ok(parseSpreadsheet(raw.replace('70000', badPrice)).error);
 }
+const largeCsv = Array(250).fill(raw).join('\n');
+assert.ok(parseSpreadsheet(largeCsv).error);
+assert.equal(parseSpreadsheet(largeCsv, true).error, '');
+assert.equal(parseSpreadsheet(largeCsv, true).rows.length, 250);
+assert.ok(parseSpreadsheet(raw.replace('70000', '-10'), true).error);
 const mixed = parseSpreadsheet([header,raw,raw.replace('70000','Sob consulta')].join('\n'));
 assert.equal(mixed.error,'');
 assert.deepEqual(mixed.rows.map(row=>row.listing.price),[70000,0]);

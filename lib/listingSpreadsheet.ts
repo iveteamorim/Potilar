@@ -47,7 +47,7 @@ function readRow(cells: string[], index: number) {
   };
 }
 
-export function parseSpreadsheet(csv: string) {
+export function parseSpreadsheet(csv: string, unlimited = false) {
   const input = csv.replace(/^\uFEFF/, '').replace(/^(?:[ ]*\r?\n)+/, '');
   const first = input.split(/\r?\n/, 1)[0].replace(/"(?:[^"]|"")*"/g, '');
   const delimiter = first.includes('\t') ? '\t' : first.split(';').length >= 11 ? ';' : ',';
@@ -59,7 +59,7 @@ export function parseSpreadsheet(csv: string) {
   }
   if (key(cells[0]?.[0]) === 'titulo' && key(cells[0]?.[1]) === 'tipo') cells.shift();
   const rows = cells.map(readRow);
-  const error = rows.length > MAX_CSV_ROWS ? 'Envie até 120 imóveis por vez.' :
+  const error = !unlimited && rows.length > MAX_CSV_ROWS ? 'Envie até 120 imóveis por vez.' :
     rows.some(row => row.errors.length) ? 'Corrija as linhas indicadas antes de importar.' : '';
   return { rows, error };
 }

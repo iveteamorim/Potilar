@@ -97,14 +97,14 @@ export async function feedOwners() {
   }
 }
 
-async function applyFeed(owner: string, url: string, feed: Feed | null) {
+async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin: boolean) {
   const db = createAdminClient();
   const { data: profile, error } = await db
     .from('profiles')
-    .select('account_type,professional_plan,full_name,company_name,phone,email')
+    .select('role,account_type,professional_plan,full_name,company_name,phone,email')
     .eq('id', owner)
     .single();
-  if (error || !['imobiliaria', 'corretor'].includes(profile.account_type)) throw Error('professional');
+  if (error || !profile || (profile.role !== 'admin' && !['imobiliaria', 'corretor'].includes(profile.account_type))) throw Error('professional');
   const xml = await downloadXml(url);
   const rows = parseCrm(xml);
   const source = checkedUrl(url).href;
@@ -115,7 +115,7 @@ async function applyFeed(owner: string, url: string, feed: Feed | null) {
     .limit(1000);
   if (listingError || existing.length >= 1000) throw Error('xml_storage');
   const byId = new Map(existing.map((row) => [row.id, row]));
-  const { importableSlots } = await getListingCapacitySnapshot(owner, profile);
+  const importableSlots = asAdmin || profile.role === 'admin' ? Infinity : (await getListingCapacitySnapshot(owner, profile)).importableSlots;
   const additions = [];
   let updated = 0,
     paused = 0,
@@ -192,7 +192,7 @@ async function applyFeed(owner: string, url: string, feed: Feed | null) {
   );
 }
 
-export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disconnect', raw = '') {
+export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disconnect', raw = '', asAdmin = false) {
   if (!(await ready(action === 'connect'))) throw Error('xml_storage');
   return locked(owner, async () => {
     const files = store();
@@ -208,7 +208,7 @@ export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disc
     const at = new Date().toISOString();
     let message: string;
     try {
-      message = await applyFeed(owner, url, current);
+      message = await applyFeed(owner, url, current, asAdmin);
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
       const issue = ['xml_id', 'xml_size', 'xml_url', 'xml_storage', 'xml_empty', 'professional'].includes(

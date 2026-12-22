@@ -179,15 +179,15 @@ export async function importListingsFromCsv(formData: FormData) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('account_type,professional_plan,full_name,company_name,phone,email')
+    .select('role,account_type,professional_plan,full_name,company_name,phone,email')
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
+  if (!profile || (profile.role !== 'admin' && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const parsed = parseSpreadsheet(csv);
+  const parsed = parseSpreadsheet(csv, profile.role === 'admin' || !!readAdminReturnSession());
   if (parsed.error) redirect('/mi-cuenta/importar?error=csv');
   const rows = parsed.rows.map(row => row.listing);
 
@@ -235,22 +235,23 @@ async function insertImportedRows(rows: ImportRow[]) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('account_type,professional_plan,full_name,company_name,phone,email')
+    .select('role,account_type,professional_plan,full_name,company_name,phone,email')
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
+  if (!profile || (profile.role !== 'admin' && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
   const snapshot = await getListingCapacitySnapshot(user.id, profile);
-  const availableSlots = snapshot.importableSlots;
+  const unlimited = profile.role === 'admin' || !!readAdminReturnSession();
+  const availableSlots = unlimited ? Infinity : snapshot.importableSlots;
 
   if (availableSlots <= 0) {
     redirect(`/mi-cuenta/importar?error=import_limit&limit=${snapshot.coveredLimit}&available=0`);
   }
 
-  const acceptedRows = rows.slice(0, availableSlots);
+  const acceptedRows = unlimited ? rows : rows.slice(0, Math.min(availableSlots, MAX_IMPORT_ROWS));
   const skipped = rows.length - acceptedRows.length;
 
   const now = Date.now();
@@ -310,7 +311,7 @@ export async function manageXml(formData:FormData) {
   if(action!=='connect' && action!=='run' && action!=='disconnect') return;
   let issue='';
   try {
-    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim());
+    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim(), !!readAdminReturnSession());
   } catch(error) {
     issue=error instanceof Error && /^xml_[a-z]+$/.test(error.message)?error.message:'xml_invalid';
   }
@@ -325,7 +326,7 @@ export async function importListingsFromXml(formData: FormData) {
   const xmlUrl = String(formData.get('xml_url') ?? '').trim();
   const xml=await downloadXml(xmlUrl).catch(()=>null);
   if(!xml) redirect('/mi-cuenta/importar?error=xml_fetch');
-  const rows = parseRowsFromXml(xml).slice(0, MAX_IMPORT_ROWS);
+  const rows = parseRowsFromXml(xml);
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=xml_empty');
@@ -391,7 +392,7 @@ function parseRowsFromJsonLd(html: string): ImportRow[] {
   });
 }
 
-function parseRowsFromPortalHtml(html: string, sourceUrl: string): ImportRow[] {
+function parseRowsFromPortalHtml(html: string, sourceUrl: string, unlimited: boolean): ImportRow[] {
   const jsonRows = parseRowsFromJsonLd(html);
   if (jsonRows.length > 0) return jsonRows;
 
@@ -438,8 +439,7 @@ function parseRowsFromPortalHtml(html: string, sourceUrl: string): ImportRow[] {
         images: []
       } satisfies ImportRow;
     })
-    .filter(Boolean)
-    .slice(0, 40) as ImportRow[];
+    .filter(Boolean).slice(0, unlimited ? Infinity : 40) as ImportRow[];
 }
 
 export async function importListingsFromPortal(formData: FormData) {
@@ -455,11 +455,11 @@ export async function importListingsFromPortal(formData: FormData) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('account_type,professional_plan,creci_verified,full_name,company_name,phone,email')
+    .select('role,account_type,professional_plan,creci_verified,full_name,company_name,phone,email')
     .eq('id', user.id)
     .single();
 
-  if (!profile || !['corretor', 'imobiliaria'].includes(profile.account_type)) {
+  if (!profile || (profile.role !== 'admin' && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
@@ -480,7 +480,7 @@ export async function importListingsFromPortal(formData: FormData) {
   }
 
   const html = (await response.text()).slice(0, 6_000_000);
-  const rows = parseRowsFromPortalHtml(html, portalUrl).slice(0, MAX_IMPORT_ROWS);
+  const rows = parseRowsFromPortalHtml(html, portalUrl, profile.role === 'admin' || !!readAdminReturnSession());
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=portal_empty');
