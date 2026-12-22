@@ -62,7 +62,7 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
           </details>
           <form action={dismissXmlNotice}>
             <button className="text-sm underline">Não utilizo CRM</button>
-            <p className="mt-1 text-xs">Oculta este aviso. Você ainda poderá conectar um XML em Gerenciar carteira.</p>
+            <p className="mt-1 text-xs">Oculta este aviso. Você ainda poderá conectar um XML em Importar carteira.</p>
           </form>
         </article>
       )}

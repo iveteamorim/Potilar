@@ -142,7 +142,7 @@ export default function MobileBrokerPanel({
         {canImport ? (
           <Link href="/mi-cuenta/importar" className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-4 text-base font-bold shadow-sm">
             <FolderOpen className="h-5 w-5" strokeWidth={1.75} />
-            <span className="flex-1">Gerenciar carteira</span>
+            <span className="flex-1">Importar carteira</span>
             <ChevronRight className="h-5 w-5 text-slate-400" />
           </Link>
         ) : null}

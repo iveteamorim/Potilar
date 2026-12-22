@@ -502,7 +502,7 @@ export default async function MinhaContaPage({
                 ['Mensagens', MessageCircle, '/mi-cuenta/mensagens', 'default'],
                 ['Minha página pública', Globe2, publicPath, 'default'],
                 ['Editar perfil público', Pencil, publicProfilePath, 'default'],
-                ['Gerenciar carteira', FileSpreadsheet, '/mi-cuenta/importar', 'default'],
+                ['Importar carteira', FileSpreadsheet, '/mi-cuenta/importar', 'default'],
                 [pendingBroker ? 'Completar perfil de corretor' : 'Dados da conta', Pencil, profileSettingsPath, 'default'],
                 ['IA e créditos', Sparkles, '/mi-cuenta/creditos', 'ai'],
                 ['Pagamentos', CreditCard, '/mi-cuenta/pagamentos', 'default']
