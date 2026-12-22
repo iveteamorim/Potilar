@@ -182,7 +182,10 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
   const creciLabel = profile.creci?.trim() ? formatCreciLabel(profile.creci) : null;
   const selection = profile.id ? (await ownerContacts(profile.id))?.selected : null;
   const phone = (selection ? selection.contactPhone : profile.phone)?.replace(/\D/g, '');
-  const whatsappHref = whatsappHrefFor(selection ? selection.contactWhatsapp : profile.phone, 'Olá, vi seu perfil na PotiLar e gostaria de conversar sobre imóveis.');
+  const whatsappMessage = 'Olá, vi seu perfil na PotiLar e gostaria de conversar sobre imóveis.';
+  const whatsappHref = selection
+    ? whatsappHrefFor(selection.contactWhatsapp, whatsappMessage)
+    : whatsappHrefFor(profile.phone, whatsappMessage);
   const heroImage = getPublicProfileBanner(profile.banner_image_url, listings);
   const profileImage = getProfileImage(profile);
   const selectedType = normalizeSearchValue(searchParams?.tipo) || 'todos';
