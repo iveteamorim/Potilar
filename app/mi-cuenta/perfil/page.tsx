@@ -1,3 +1,5 @@
+import { initialContactMethods } from '@/lib/contactPhone';
+import { ownerPages } from '@/lib/ownerPages.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import { getProfessionalPlan, formatPlanPrice } from '@/lib/plans';
 import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
@@ -70,6 +72,14 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
   } catch {
     // The document is only retrieved for the authenticated profile.
   }
+  const savedMethods = user.user_metadata?.listing_contact_methods;
+  const previousContacts = savedMethods == null && profile?.phone
+    ? await ownerPages((from, to) => supabase.from('listings')
+        .select('contact_methods,contact_whatsapp,contact_phone')
+        .eq('owner_id', user.id).in('status', ['approved', 'pending'])
+        .order('id').range(from, to)).catch(() => [])
+    : [];
+  const initialMethods = initialContactMethods(savedMethods, profile?.phone ?? null, previousContacts);
   const creci = profile?.creci || portfolio?.creci || '';
   const hideEmail = isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email);
   const isAgency = profile?.account_type === 'imobiliaria';
@@ -151,7 +161,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         </section>}
           fullName={profile?.full_name ?? ''}
           contactEmail={publicContactEmail(user.user_metadata?.public_listing_email)}
-          initialMethods={Array.isArray(user.user_metadata?.listing_contact_methods) ? user.user_metadata.listing_contact_methods : undefined}
+          initialMethods={initialMethods}
           email={hideEmail ? undefined : user.email ?? ''}
           phone={profile?.phone ?? ''}
           publicSlug={publicSlug}

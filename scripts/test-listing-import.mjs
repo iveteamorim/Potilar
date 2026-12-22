@@ -1,4 +1,4 @@
-import { whatsappHrefFor } from '../lib/contactPhone.ts';
+import { whatsappHrefFor, initialContactMethods } from '../lib/contactPhone.ts';
 import { readFileSync } from 'node:fs';
 ﻿import assert from 'node:assert/strict';
 import { formatPropertyPrice, formatMapMarkerPrice } from '../lib/pricing.ts';
@@ -86,3 +86,13 @@ console.log('Listing price options passed');
 assert.ok(config.images.remotePatterns.some(p =>
   p.protocol === 'https' && p.hostname === 'mariadocarmo.victorbezerraimoveis.com.br' && p.pathname === '/assets/**'
 ), 'Allow the original Maria do Carmo photos through the image optimizer');
+
+const previous = { contact_methods: ['whatsapp'], contact_whatsapp: '84991234567', contact_phone: null };
+const preferred = (saved, row = previous) => initialContactMethods(saved, '+55 84 99123-4567', [row]);
+assert.deepEqual(preferred(undefined), ['whatsapp']);
+assert.deepEqual(preferred(undefined, {...previous, contact_methods:null}), ['whatsapp']);
+assert.deepEqual(preferred(undefined, {...previous, contact_methods:['phone']}), []);
+assert.deepEqual(preferred(undefined, {...previous, contact_whatsapp:'84999999999'}), []);
+assert.deepEqual(preferred([]), []);
+assert.deepEqual(preferred(['phone']), ['phone']);
+assert.deepEqual(preferred(['phone','whatsapp']), ['phone','whatsapp']);

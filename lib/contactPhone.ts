@@ -65,3 +65,24 @@ export function whatsappHrefFor(value: string | null | undefined, message: strin
   if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
   return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
 }
+
+type PreviousContact = {
+  contact_methods: string[] | null;
+  contact_whatsapp: string | null;
+  contact_phone: string | null;
+};
+
+// A saved selection, including an explicit opt-out, always wins over old ads.
+export function initialContactMethods(saved: unknown, phone: string | null, listings: PreviousContact[]) {
+  if (Array.isArray(saved)) return saved.filter((v): v is string => typeof v === 'string');
+  if (saved !== undefined && saved !== null) return [];
+  const target = whatsappHrefFor(phone, '');
+  if (!target || !phone || !isValidContactPhone(phone)) return [];
+  const usedWhatsApp = listings.some(row => {
+    const methods = row.contact_methods;
+    if (methods?.length && !methods.includes('whatsapp')) return false;
+    const source = row.contact_whatsapp || (methods?.includes('whatsapp') ? row.contact_phone : null);
+    return whatsappHrefFor(source, '') === target;
+  });
+  return usedWhatsApp ? ['whatsapp'] : [];
+}
