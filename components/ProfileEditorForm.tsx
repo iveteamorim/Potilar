@@ -39,7 +39,6 @@ export default function ProfileEditorForm({
   const isProfessional = accountType === 'corretor' || accountType === 'imobiliaria';
 
   const [methods, setMethods] = useState<string[]>(initialMethods ?? []);
-  const [configured, setConfigured] = useState(initialMethods !== undefined);
   const [name, setName] = useState(fullName);
   const [accountEmail, setAccountEmail] = useState(email ?? contactEmail ?? '');
   const [accountPhone, setAccountPhone] = useState(phone ? formatContactPhoneInput(phone) : '');
@@ -75,7 +74,6 @@ export default function ProfileEditorForm({
         accountPhone: changes.phone ?? previous.accountPhone,
         accountEmail: field === 'email' || includeEmail ? accountEmail : previous.accountEmail
       }));
-      if (field === 'channels') setConfigured(true);
       setAccountStatus(field === 'channels' ? 'Preferências salvas para todos os anúncios.' : payload.emailConfirmationSent ? 'Confirme a alteração no novo e-mail.' :
         field === 'email' ? 'E-mail de contato atualizado.' : field === 'name' ? 'Nome salvo.' :
         field === 'phone' ? 'Telefone salvo.' : 'Nome e telefone salvos.');
@@ -189,9 +187,6 @@ export default function ProfileEditorForm({
           {name !== saved.name && accountPhone !== saved.accountPhone && saveButton('both', 'Salvar nome e telefone')}
           <fieldset className="space-y-3 border-t border-sand-200 pt-5" disabled={accountLoading}>
             <legend className="pr-3 font-semibold">Como quer receber contatos?</legend>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              A seleção vale para seu perfil público e todos os anúncios atuais e futuros. Telefone e WhatsApp usam o número acima.
-            </p>
             <div className="flex flex-wrap gap-x-6 gap-y-3">
               {([['phone', 'Telefone'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail']] as const).map(([key, label]) => (
                 <label key={key} className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
@@ -204,9 +199,6 @@ export default function ProfileEditorForm({
                 </label>
               ))}
             </div>
-            {!configured && <p className="text-sm">Até salvar, cada anúncio mantém seus próprios contatos.</p>}
-            {methods.includes('email') && email !== undefined && <p className="text-sm">Seu e-mail de acesso confirmado será público: {email}</p>}
-            {!methods.length && <p className="text-sm">Salvar sem marcar opções oculta os três canais. O chat da PotiLar continua disponível.</p>}
             <button type="button" onClick={() => saveAccount('channels')} className="rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
               Salvar para todos os anúncios
             </button>
