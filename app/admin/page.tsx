@@ -1,3 +1,4 @@
+import CreciVerification from '@/components/CreciVerification';
 import BulkApproval from './BulkApproval';
 import { canBulkApprove } from '@/lib/bulkApproval';
 import type { Metadata } from 'next';
@@ -11,7 +12,7 @@ import { getPaymentCode } from '@/lib/pix';
 import { PLANS } from '@/lib/plans';
 import { getHighlightLifecycleState, getResolvedFeaturedExpiresAt, showsInPublicFeaturedCarousel } from '@/lib/listingLifecycle';
 import { PROPERTY_TYPES, usesResidentialLayoutFields } from '@/lib/propertyTypes';
-import { ensureApprovedListingExpiries, setMainImage, grantHighlight, updateCreciVerification, updateHighlightStatus, updateListingPaymentStatus, updateListingPropertyType, updateListingStatus } from './actions';
+import { ensureApprovedListingExpiries, setMainImage, grantHighlight, updateHighlightStatus, updateListingPaymentStatus, updateListingPropertyType, updateListingStatus } from './actions';
 import LogoutButton from '@/components/LogoutButton';
 
 export const metadata: Metadata = {
@@ -656,24 +657,9 @@ export default async function AdminPage({
                           </p>
                         )}
                       </div>
-                      {advertiserProfiles.get(listing.owner_id)?.creci && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <form action={updateCreciVerification}>
-                            <input type="hidden" name="owner_id" value={listing.owner_id} />
-                            <input type="hidden" name="action" value="verify" />
-                            <button className="rounded-xl bg-green-600 px-3 py-2 text-xs font-semibold text-white">
-                              Marcar CRECI verificado
-                            </button>
-                          </form>
-                          <form action={updateCreciVerification}>
-                            <input type="hidden" name="owner_id" value={listing.owner_id} />
-                            <input type="hidden" name="action" value="unverify" />
-                            <button className="rounded-xl border border-sand-200 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-                              Remover verificação
-                            </button>
-                          </form>
-                        </div>
-                      )}
+                      <CreciVerification ownerId={listing.owner_id}
+                        creci={advertiserProfiles.get(listing.owner_id)?.creci}
+                        verified={Boolean(advertiserProfiles.get(listing.owner_id)?.creciVerified)} />
                       {listing.address_extra && (
                         <p className="mt-1 text-xs font-semibold text-slate-500">Referencia: {listing.address_extra}</p>
                       )}

@@ -1,5 +1,6 @@
 'use server';
 
+import { createAdminClient } from '@/lib/supabase/admin';
 import { approvalGroups } from '@/lib/bulkApproval';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -426,39 +427,32 @@ export async function grantHighlight(formData: FormData) {
   redirect('/admin?success=1');
 }
 
-export async function updateCreciVerification(formData: FormData) {
-  try {
-    const ownerId = String(formData.get('owner_id') || '');
-    const action = String(formData.get('action') || '');
-
-    if (!ownerId || !['verify', 'unverify'].includes(action)) {
-      throw new Error('Verificacao CRECI invalida');
-    }
-
-    const supabase = await ensureAdmin();
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({
-        creci_verified: action === 'verify',
-        creci_verified_at: action === 'verify' ? new Date().toISOString() : null
-      })
-      .eq('id', ownerId)
-      .select('id')
-      .single();
-
-    if (error || !data) {
-      throw new Error(error?.message ?? 'Não foi possível atualizar o CRECI');
-    }
-
-    revalidatePath('/admin');
-    revalidatePath('/imoveis');
-    revalidatePath('/');
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Erro desconhecido';
-    redirect(`/admin?error=${encodeURIComponent(message)}`);
+export async function updateCreciVerification(ownerId: string, creci: string, verified: boolean) {
+  await ensureAdmin();
+  if (typeof ownerId !== 'string' || !/^[0-9a-f-]{36}$/i.test(ownerId) ||
+      typeof creci !== 'string' || creci.trim().length < 3 || typeof verified !== 'boolean') {
+    return 'Confira a conta e o número do CRECI.';
   }
+  const admin = createAdminClient();
+  const { data, error } = await admin.from('profiles')
+    .update({ creci_verified: verified, creci_verified_at: verified ? new Date().toISOString() : null })
+    .eq('id', ownerId)
+    .in('account_type', ['corretor', 'imobiliaria'])
+    .eq('creci', creci)
+    .select('id,creci_verified')
+    .maybeSingle();
 
-  redirect('/admin?success=1');
+  if (error) return 'Não foi possível salvar a verificação do CRECI. Tente novamente.';
+  if (!data || data.creci_verified !== verified) {
+    return 'Confira o CRECI e o tipo de conta no perfil atualizado antes de tentar novamente.';
+  }
+  revalidatePath('/admin');
+  revalidatePath('/admin/corretores');
+  revalidatePath('/anunciante/[slug]', 'page');
+  revalidatePath('/imoveis/[slug]', 'page');
+  revalidatePath('/imoveis');
+  revalidatePath('/');
+  return null;
 }
 
 export async function updateListingPropertyType(formData: FormData) {

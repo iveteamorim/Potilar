@@ -203,14 +203,14 @@ export async function createPendingCorretores(lines: string, accountType: AdminA
 export async function listAdminCreatedCorretores() {
   const { admin } = await requireAdmin();
   const users = await listAdminCreatedUsers(admin);
-  const types = new Map<string, string>();
+  const types = new Map<string, { account_type: string; creci: string | null; creci_verified: boolean }>();
   for (let i = 0; i < users.length; i += 100) {
-    const { data, error } = await admin.from('profiles').select('id,account_type')
+    const { data, error } = await admin.from('profiles').select('id,account_type,creci,creci_verified')
       .in('id', users.slice(i, i + 100).map(user => user.id));
     if (error) throw new Error(error.message);
-    for (const profile of data) types.set(profile.id, profile.account_type);
+    for (const profile of data) types.set(profile.id, profile);
   }
-  return users.map(user => ({ ...user, accountType: types.get(user.id) ?? null }));
+  return users.map(user => ({ ...user, accountType: types.get(user.id)?.account_type ?? null, creci: types.get(user.id)?.creci, verified: types.get(user.id)?.creci_verified === true }));
 }
 
 export async function restoreBrokerType(id: string) {

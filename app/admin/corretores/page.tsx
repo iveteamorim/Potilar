@@ -1,3 +1,5 @@
+import CreciVerification from '@/components/CreciVerification';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
 export default async function AdminCorretoresPage({
   searchParams
 }: {
-  searchParams?: { error?: string };
+  searchParams?: { error?: string; creci?: string };
 }) {
   const supabase = createClient();
   const {
@@ -36,6 +38,13 @@ export default async function AdminCorretoresPage({
     );
   }
 
+  const term = typeof searchParams?.creci === 'string' ? searchParams.creci.trim().slice(0, 40) : '';
+  const digits = term.match(/\d{3,}/)?.[0];
+  const matches = digits ? await createAdminClient().from('profiles')
+    .select('id,full_name,company_name,creci,creci_verified')
+    .in('account_type', ['corretor', 'imobiliaria'])
+    .ilike('creci', '%' + digits + '%').order('creci').limit(30) : null;
+
   let brokers: AdminCorretorItem[] = [];
   let loadError = '';
 
@@ -49,7 +58,8 @@ export default async function AdminCorretoresPage({
         accountType: user.accountType,
         canRestore: user.accountType === 'particular' && text('account_type') === 'corretor',
         fullName: text('full_name') ?? 'Corretor',
-        creci: text('creci'),
+        creci: user.creci ?? null,
+        verified: user.verified,
         phone: text('phone'),
         loginEmail: user.email,
         accessGrantedAt: text('access_granted_at')
@@ -74,6 +84,25 @@ export default async function AdminCorretoresPage({
             Voltar aos anúncios
           </Link>
         </div>
+
+        <section className="glass-card space-y-3 p-5">
+          <form action="/admin/corretores" method="get" className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1 text-sm font-semibold">Verificação de CRECI
+              <input name="creci" defaultValue={term} required maxLength={40} placeholder="Número do CRECI"
+                className="mt-2 block w-full rounded-xl border border-sand-200 bg-transparent px-3 py-2" />
+            </label>
+            <button className="rounded-xl bg-ocean-700 px-4 py-2 text-sm font-semibold text-white">Buscar</button>
+          </form>
+          {term && !digits && <p>Digite pelo menos três números seguidos.</p>}
+          {matches?.error && <p role="alert">Não foi possível consultar os registros.</p>}
+          {matches?.data?.length === 0 && <p>Nenhum registro encontrado.</p>}
+          {matches?.data?.map(row => (
+            <div key={row.id} className="border-t border-sand-200 pt-3">
+              <strong>{row.company_name || row.full_name || 'Anunciante'}</strong> · {row.creci}
+              <CreciVerification ownerId={row.id} creci={row.creci} verified={row.creci_verified === true} />
+            </div>
+          ))}
+        </section>
 
         {searchParams?.error && (
           <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{searchParams.error}</p>

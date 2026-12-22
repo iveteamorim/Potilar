@@ -1,5 +1,6 @@
 'use client';
 
+import CreciVerification from './CreciVerification';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,6 +13,7 @@ export type AdminCorretorItem = {
   canRestore: boolean;
   fullName: string;
   creci: string | null;
+  verified: boolean;
   phone: string | null;
   loginEmail: string | null;
   accessGrantedAt: string | null;
@@ -272,6 +274,9 @@ export default function AdminCorretoresPanel({ brokers }: { brokers: AdminCorret
                   <p className="mt-1 text-sm text-slate-500">
                     {[broker.creci ? `CRECI ${broker.creci}` : 'Sem CRECI', broker.phone ? broker.phone : 'Sem telefone'].join(' · ')}
                   </p>
+                  {['corretor', 'imobiliaria'].includes(broker.accountType || '') && (
+                    <CreciVerification ownerId={broker.id} creci={broker.creci} verified={broker.verified} />
+                  )}
                   {broker.accessGrantedAt ? (
                     <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">
                       Acesso entregue: {broker.loginEmail}
