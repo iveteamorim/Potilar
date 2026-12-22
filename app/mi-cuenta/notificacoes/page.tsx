@@ -1,3 +1,4 @@
+import {Courtesy} from '../Courtesy';
 ﻿import Link from 'next/link';
 import { hasProfessionalDocumentNotice } from '@/lib/professionalDocumentNotice.server';
 import { redirect } from 'next/navigation';
@@ -42,6 +43,7 @@ export default async function BrokerNotifications({ searchParams }: { searchPara
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-3xl font-semibold">Notifica&ccedil;&otilde;es</h1>
       {(error || searchParams?.erro) && <p role="alert">N&atilde;o foi poss&iacute;vel atualizar as notifica&ccedil;&otilde;es.</p>}
+      <Courtesy owner={user.id} notice/>
       {pendingDocuments && (
         <article className="space-y-2 rounded-xl border border-sand-200 bg-ocean-50 p-4 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Dados profissionais pendentes</h2>

@@ -1,3 +1,4 @@
+import {CourtesyAdmin} from './CourtesyAdmin';
 import { ImportTabs } from '../ImportTabs';
 import { getListingHref } from '@/lib/listingUrls';
 import Link from 'next/link';
@@ -12,7 +13,7 @@ const field = 'rounded-xl border px-4 py-3 dark:bg-slate-900';
 export default async function Page({
   searchParams: q,
 }: {
-  searchParams: { lote?: string; atualizar?: string; busca?: string; metodo?: string; acao?: string };
+  searchParams: { cortesia?: string; lote?: string; atualizar?: string; busca?: string; metodo?: string; acao?: string };
 }) {
   const ctx = await access();
   const key = q.lote;
@@ -216,6 +217,7 @@ export default async function Page({
           )}
           {detail && (
             <div id="imoveis" className="scroll-mt-24">
+              <CourtesyAdmin owner={detail.group.owner} created={detail.group.date} batch={detail.group.key} count={detail.rows.length} result={q.cortesia}/>
               <Manager
                 key={key + String(q.acao)}
                 initial={q.acao === 'edit' ? 'edit' : 'csv'}

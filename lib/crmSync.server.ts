@@ -1,3 +1,4 @@
+import {registerImport} from './courtesyStore.server';
 import {ownerPages} from './ownerPages.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import { cache } from 'react';
@@ -9,22 +10,10 @@ import { slugify } from './slugify';
 import { downloadXml } from './crmDownload';
 import { crmPatch, checkedUrl, crmId, parseCrm } from './crmXml';
 
-const bucket = 'potilar-private-crm';
-const store = () => createAdminClient().storage.from(bucket);
+import {store,ready,locked} from './importLock.server';
+export {withImportLock} from './importLock.server';
 const path = (owner: string) => 'feeds/' + owner + '.json';
 type Feed = { links?: Links; linkedOnly?: boolean; url: string; at: string; message: string; error: boolean };
-async function ready(create = false) {
-  const storage = createAdminClient().storage;
-  const { data, error } = await storage.getBucket(bucket);
-  if (data && !data.public) return true;
-  if (!data && /not found/i.test(error?.message || '')) {
-    if (!create) return false;
-    const result = await storage.createBucket(bucket, { public: false, fileSizeLimit: 32768 });
-    if (!result.error) return true;
-  }
-  throw Error('xml_storage');
-}
-
 async function read(owner: string): Promise<Feed | null> {
   const list = await store().list('feeds', { search: owner });
   if (list.error) throw Error('xml_storage');
@@ -113,7 +102,7 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
   const source = checkedUrl(url).href;
   const existing = await ownerPages((from, to) => db
     .from('listings')
-    .select('id,title,location,neighborhood,price,images,status,transaction')
+    .select('id,owner_id,created_at,slug,title,location,neighborhood,price,images,status,transaction')
     .eq('owner_id', owner)
     .order('id').range(from, to));
   const byId = new Map(existing.map((row) => [row.id, row]));
@@ -179,8 +168,9 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
     if (results.some((r) => r.status === 'rejected')) throw Error('xml_storage');
   }
   if (additions.length) {
-    const inserted = await db.from('listings').insert(additions);
+    const inserted = await db.from('listings').insert(additions).select('created_at');
     if (inserted.error) throw Error('xml_storage');
+    if(inserted.data?.[0] && profile.role!=='admin') await registerImport(owner,profile.account_type,asAdmin,additions.length,existing,inserted.data[0].created_at);
   }
   return (
     additions.length +
@@ -224,24 +214,6 @@ export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disc
     await write(owner, { ...current, url, at, message, error: false });
   });
 }
-async function locked<T>(owner: string, work: () => Promise<T>) {
-  const files = store();
-  const lock = 'locks/' + owner;
-  const acquire = () => files.upload(lock, Buffer.from('1'), { upsert: false });
-  if ((await acquire()).error) {
-    const result = await files.list('locks', { search: owner });
-    const old = result.data?.find((f) => f.name === owner);
-    if (!old?.created_at || Date.now() - Date.parse(old.created_at) < 600000) throw Error('xml_busy');
-    await files.remove([lock]);
-    if ((await acquire()).error) throw Error('xml_busy');
-  }
-  try {
-    return await work();
-  } finally {
-    await files.remove([lock]);
-  }
-}
-
 async function compare(owner: string, raw: string, feed: Feed | null) {
   const db = createAdminClient();
   const profile = await db.from('profiles').select('account_type').eq('id', owner).single();
@@ -288,9 +260,4 @@ export async function saveLinks(owner: string, raw: string, digest: string, pair
       message: pairs.length + ' vínculo(s) confirmado(s). Atualização na próxima sincronização.',
     });
   });
-}
-
-export async function withImportLock<T>(owner:string, work:()=>Promise<T>) {
-  await ready(true);
-  return locked(owner, work);
 }

@@ -1,6 +1,7 @@
 'use server';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { afterApproval } from '@/lib/portfolioCourtesy.server';
 import { approvalGroups } from '@/lib/bulkApproval';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -47,6 +48,7 @@ export async function approvePendingListings(formData: FormData) {
   }
   const timestamp = now.toISOString();
   let published = 0;
+  const courtesyOwners = new Set<string>();
   // Bound URL size and recheck eligibility atomically when writing each group.
   for (let start = 0; start < ids.length; start += 80) {
     const { data, error } = await supabase.from('listings')
@@ -64,10 +66,12 @@ export async function approvePendingListings(formData: FormData) {
         : update.eq('is_paid', false).eq('payment_status', 'not_required');
       update = group.renew ? update.or('listing_expires_at.is.null,listing_expires_at.lte.' + timestamp)
         : update.gt('listing_expires_at', timestamp);
-      const result = await update.select('id');
+      const result = await update.select('id,owner_id');
+      result.data?.forEach(row=>courtesyOwners.add(row.owner_id));
       if (!result.error) published += result.data.length;
     }
   }
+  await afterApproval([...courtesyOwners]);
   for (const path of ['/admin', '/imoveis', '/']) revalidatePath(path);
   const params = new URLSearchParams({ published: String(published), skipped: String(ids.length - published) });
   if (formData.get('filtro') === 'pending') params.set('filtro', 'pending');
@@ -87,6 +91,7 @@ export async function updateListingStatus(formData: FormData) {
     const supabase = await ensureAdmin();
 
     let listingForExpiry: {
+      owner_id:string;
       is_paid: boolean | null;
       payment_status: string | null;
       listing_expires_at: string | null;
@@ -96,7 +101,7 @@ export async function updateListingStatus(formData: FormData) {
     if (status === 'approved') {
       const { data: listing, error: listingError } = await supabase
         .from('listings')
-        .select('is_paid,payment_status,listing_expires_at,transaction')
+        .select('owner_id,is_paid,payment_status,listing_expires_at,transaction')
         .eq('id', id)
         .single();
 
@@ -145,6 +150,7 @@ export async function updateListingStatus(formData: FormData) {
           })
           .eq('id', id);
       }
+      await afterApproval([listingForExpiry.owner_id]);
     }
 
     revalidatePath('/admin');

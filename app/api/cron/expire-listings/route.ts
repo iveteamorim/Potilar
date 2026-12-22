@@ -1,3 +1,5 @@
+import {processCourtesies} from '@/lib/portfolioCourtesy.server';
+export const maxDuration=300;
 import { applyProfessionalPlanLoss } from '@/lib/listingCapacity.server';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -18,6 +20,7 @@ export async function GET(request: Request) {
     const nowIso = new Date().toISOString();
     const refreshBeforeIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
+    const courtesyFailures=await processCourtesies().catch(()=>-1);
     const { data: expiredListings, error: expiredListingsError } = await supabase
       .from('listings')
       .update({ status: 'needs_renewal', updated_at: nowIso })
@@ -73,7 +76,8 @@ export async function GET(request: Request) {
     }
     if (failures) throw new Error('Pending subscription expirations: '+failures);
     return NextResponse.json({
-      ok: true,
+      ok: courtesyFailures===0,
+      courtesyFailures,
       pausedListings: expiredListings?.length ?? 0,
       clearedHighlights: expiredHighlights?.length ?? 0,
       refreshedListings: refreshedListings?.length ?? 0,

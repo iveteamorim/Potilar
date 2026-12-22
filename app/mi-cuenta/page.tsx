@@ -1,3 +1,4 @@
+import {Courtesy} from './Courtesy';
 import { getAdminBrokerLimit } from '@/lib/listingCapacity.server';
 import { ProfessionalOverviewHeader, ProfessionalOverviewStats } from './professional-overview';
 import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
@@ -226,6 +227,7 @@ export default async function MinhaContaPage({
     account_delete_requested?: string;
     secao?: string;
     vitrine?: string;
+    cortesia?: string;
     editar?: string;
     anuncio_q?: string;
     debug?: string;
@@ -618,6 +620,7 @@ export default async function MinhaContaPage({
             )}
 
             {showOverview && <>
+            {isProfessional&&<Courtesy owner={user.id} result={searchParams?.cortesia}/>}
             <ProfessionalOverviewStats activeCount={capacitySnapshot.activeCount} totalPortfolio={totalPortfolio} aiCreditBalance={aiCreditBalance} />
 
             {!pendingBroker && <BrokerPotilarScoreCard gamification={brokerGamification} />}

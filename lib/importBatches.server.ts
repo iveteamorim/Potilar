@@ -21,9 +21,9 @@ export async function access() {
   return { db, profile, all, actor: user.id, admin: all || (await hasAdminImportAccess(user.id)) };
 }
 type Access = Awaited<ReturnType<typeof access>>;
-export async function history(ctx: Access, key?: string) {
+export async function history(ctx: Access, key?: string, onlyOwner?: string) {
   const entries: Entry[] = [];
-  const owner = key?.split('/')[0];
+  const owner = key?.split('/')[0] || onlyOwner;
   if (key && (!owner || !/^[-a-f0-9]{36}$/.test(owner) || (!ctx.all && owner !== ctx.actor))) return [];
   for (let offset = 0; ; offset += 500) {
     let query = ctx.db

@@ -1,3 +1,4 @@
+import {readCourtesy,memberIds} from './courtesyStore.server';
 import {ownerPages} from './ownerPages.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PLANS } from '@/lib/plans';
@@ -82,15 +83,17 @@ export async function applyProfessionalPlanLoss(userId: string) {
   }
 
   const freeLimit = getFreeActiveLimit(profile?.account_type, await getAdminBrokerLimit(userId, profile?.account_type));
+  const courtesy = await readCourtesy(userId);
+  const protectedBatch=courtesy && !courtesy.closed ? await memberIds(courtesy) : null;
   // Older database installations still apply ten slots to all agencies.
-  if (profile?.account_type !== 'imobiliaria' || freeLimit === 10) {
+  if (!protectedBatch && (profile?.account_type !== 'imobiliaria' || freeLimit === 10)) {
     const { error } = await supabase.rpc('apply_professional_plan_loss', { target_user_id: userId });
     if (!error) return;
     if (!/apply_professional_plan_loss|could not find|schema cache|function/i.test(error.message)) {
       throw new Error(error.message);
     }
   }
-  const listings = await loadCapacityListings(userId);
+  const listings = (await loadCapacityListings(userId)).filter(row=>!protectedBatch?.has(row.id||''));
   const keepIds = new Set(
     listings
       .filter((listing) => CAPACITY_ACTIVE_STATUSES.includes(listing.status as (typeof CAPACITY_ACTIVE_STATUSES)[number]))
@@ -132,7 +135,7 @@ export async function reactivateListingWithCapacity(userId: string, listingId: s
 
   const { data: listing, error: listingError } = await supabase
     .from('listings')
-    .select('id,owner_id,status,is_paid,payment_status,transaction')
+    .select('id,owner_id,status,is_paid,payment_status,transaction,listing_expires_at')
     .eq('id', listingId)
     .eq('owner_id', userId)
     .maybeSingle();
@@ -192,8 +195,12 @@ export async function reactivateListingWithCapacity(userId: string, listingId: s
 
   const nextStatus = listing.is_paid && listing.payment_status !== 'confirmed' ? 'pending' : 'approved';
   const now = new Date().toISOString();
+  const expiredCourtesy = nextStatus==='approved' && !listing.is_paid && listing.payment_status==='not_required' &&
+    listing.listing_expires_at && Date.parse(listing.listing_expires_at)<=Date.now() ? await readCourtesy(userId):null;
+  const restore = expiredCourtesy?.closed && (await memberIds(expiredCourtesy)).has(listingId);
   const update = {
     status: nextStatus,
+    ...(restore ? {listing_expires_at:new Date(Date.now()+86400000*(listing.transaction==='Temporada'?PLANS.listing.seasonalDurationDays:PLANS.listing.standardDurationDays)).toISOString()} : {}),
     publication_kind: decision.publicationKind,
     updated_at: now
   };

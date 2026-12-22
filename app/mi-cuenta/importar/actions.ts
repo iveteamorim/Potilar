@@ -1,6 +1,7 @@
 'use server';
 
 import { publicContactEmail } from '@/lib/publicContactEmail';
+import {registerImport} from '@/lib/courtesyStore.server';
 import {ownerPages} from '@/lib/ownerPages.server';
 import {withImportLock,syncOwner} from '@/lib/crmSync.server';
 import {downloadXml} from '@/lib/crmDownload';
@@ -212,7 +213,7 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
     const existing = await ownerPages((from, to) =>
       createAdminClient()
         .from('listings')
-        .select('title,location,transaction,neighborhood,images,description')
+        .select('id,owner_id,slug,created_at,status,title,location,transaction,neighborhood,images,description')
         .eq('owner_id', user.id)
         .order('id')
         .range(from, to),
@@ -281,11 +282,12 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
     // The broker's database session still enforces the plan during admin access.
     // Only verified administrators can elevate this write, with owner_id fixed above.
     const writer = unlimited ? createAdminClient() : supabase;
-    let { error } = await writer.from('listings').insert(payload as any);
+    let { data: inserted, error } = await writer.from('listings').insert(payload as any).select('created_at');
 
     if (error && /publication_kind|column|schema cache/i.test(error.message)) {
       const legacyPayload = payload.map(({ publication_kind: _kind, ...row }) => row);
-      const retry = await writer.from('listings').insert(legacyPayload as any);
+      const retry = await writer.from('listings').insert(legacyPayload as any).select('created_at');
+      inserted = retry.data;
       error = retry.error;
     }
 
@@ -293,6 +295,7 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
       redirect(`/mi-cuenta/importar?error=${encodeURIComponent(error.message)}`);
     }
 
+    if(inserted?.[0] && profile.role !== 'admin') await registerImport(user.id,profile.account_type,managingBroker,acceptedRows.length,existing,inserted[0].created_at);
     return {
       imported: acceptedRows.length,
       skipped,
