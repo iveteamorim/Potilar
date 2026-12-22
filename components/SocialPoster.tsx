@@ -1,31 +1,41 @@
 import type { ListingMaterialPayload } from '@/lib/listingMaterial';
 import ListingQrCode from './ListingQrCode';
 
-type Props = { material: ListingMaterialPayload; image: string; position: number };
+type Props = { agency?: boolean; material: ListingMaterialPayload; image: string; position: number };
 
-export default function SocialPoster({ material, image, position }: Props) {
-  const title = material.neighborhood || material.headline;
+export default function SocialPoster({ agency, material, image, position }: Props) {
+  const title = agency ? material.headline : material.neighborhood || material.headline;
   const intent = material.intent === 'VENDE-SE' ? 'VENDA' : material.intent === 'ALUGA-SE' ? 'ALUGUEL' : material.intent;
   const details = material.specs.slice(0, 3).map(({ value, label }) => [value, label].filter(Boolean).join(' ')).join('  •  ');
   const price = material.price === 'CONSULTE' ? 'Sob consulta' : material.price.replace(/^R\$\s*/, 'R$ ');
-  const place = material.location.replace(/ - RN$/, ' · RN');
+  const registration = material.creci?.replace(/^creci\s*/i, '');
+  const place = agency
+    ? [material.neighborhood, material.location.replace(/ - RN$/, '/RN')].filter(Boolean).join(' · ')
+    : material.location.replace(/ - RN$/, ' · RN');
 
   return (
-    <div className="social-art">
+    <div className={agency ? "social-art social-agency" : "social-art"}>
       <div className="social-photo">
         {image && <img src={image} alt="" style={{ objectPosition: `${position}% center` }} />}
-        <span className="social-badge">{intent}</span>
+        {!agency && <span className="social-badge">{intent}</span>}
         <div className="social-place">
           <strong style={{ fontSize: Math.min(46, Math.max(22, 810 / title.length)) }}>{title}</strong>
-          <span>{place}</span>
+          <span style={{ fontSize: Math.min(15, 790 / place.length) }}>{place}</span>
         </div>
       </div>
       <div className="social-strip">
         <div className="social-info">
           <strong style={{ fontSize: Math.min(47, 490 / price.length) }}>{price}</strong>
           {details && <div style={{ fontSize: Math.min(16, 562 / details.length) }}>{details}</div>}
+          {agency && (material.advertiserName || registration) && (
+            <section className="social-agent">
+              {material.advertiserName && <b style={{ fontSize: Math.min(21, Math.max(10, (registration ? 255 : 440) / material.advertiserName.length)) }}>{material.advertiserName}</b>}
+              {registration && <span>CRECI {registration}</span>}
+            </section>
+          )}
         </div>
         <div className="social-link">
+          {agency && <small>Publicado em</small>}
           <div className="social-code">
             <ListingQrCode value={material.publicUrl} size={420} logoSrc="" />
           </div>

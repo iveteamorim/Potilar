@@ -36,6 +36,8 @@ export type ListingMaterialPayload = {
   image: string;
   images: string[];
   publicUrl: string;
+  advertiserName?: string;
+  creci?: string;
   contactWhatsapp?: string | null;
   contactPhone?: string | null;
   compactFeatures: string;
@@ -280,6 +282,8 @@ export function buildListingMaterial(input: {
   publicUrl: string;
   image: string;
   images: string[];
+  advertiserName?: string;
+  creci?: string;
   contactWhatsapp?: string | null;
   contactPhone?: string | null;
 }): ListingMaterialPayload {
@@ -309,6 +313,8 @@ export function buildListingMaterial(input: {
     image: input.image,
     images: input.images,
     publicUrl: input.publicUrl,
+    advertiserName: input.advertiserName,
+    creci: input.creci,
     contactWhatsapp: input.contactWhatsapp,
     contactPhone: input.contactPhone,
     compactFeatures: getCompactFeatures(listing),

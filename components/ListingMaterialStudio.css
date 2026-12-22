@@ -1392,3 +1392,24 @@
 .social-code { background: white; width: 72px; height: 72px; padding: 4px; border-radius: 5px; }
 .social-code img { width: 100%; height: 100%; }
 .social-link > svg { margin-top: 6px; }
+
+.property-poster--social.property-poster--agency { border: 0; position: relative; }
+.social-agency { grid-template-rows: 1fr 166px; }
+.social-agency .social-place { bottom: 8px; }
+.social-agency .social-place::before {
+  content: "";
+  display: block;
+  width: 47px;
+  height: 5px;
+  margin: 0 0 5px 2px;
+  background: #87c72c;
+}
+.social-agency .social-place span { margin-top: 2px; }
+.social-agency .social-info > div { margin-top: 12px; padding-top: 9px; }
+.social-agent { display: flex; align-items: center; margin-top: 17px; gap: 14px; }
+.social-agent b { font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.social-agent span { font-size: 13px; white-space: nowrap; }
+.social-agent b + span { padding: 3px 0 3px 13px; border-left: 2px solid #87c72c; }
+.social-agency .social-link { border-color: white; gap: 3px; }
+.social-agency .social-link small { order: -2; font-size: 10px; }
+.social-agency .social-link > svg { order: -1; margin: 0 0 7px; width: 138px; }

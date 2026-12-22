@@ -54,7 +54,7 @@ export default async function ListingShareKitPage({ params }: { params: { id: st
   const publicUrl = `${BASE_URL}${listingHref}`;
   const image = normalizeListingImageUrl(listing.images?.[0] ?? '');
   const images = (listing.images ?? []).map((item) => normalizeListingImageUrl(item));
-  const { data: profile } = await supabase.from('profiles').select('phone').eq('id', user.id).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('phone,company_name,full_name,creci').eq('id', user.id).maybeSingle();
   const profilePhone = typeof profile?.phone === 'string' ? profile.phone : null;
 
   return (
@@ -84,6 +84,8 @@ export default async function ListingShareKitPage({ params }: { params: { id: st
             publicUrl,
             image,
             images,
+            advertiserName: profile?.company_name?.trim() || profile?.full_name?.trim(),
+            creci: profile?.creci?.trim(),
             contactWhatsapp: listing.contact_whatsapp ?? profilePhone,
             contactPhone: listing.contact_phone ?? profilePhone
           })}
