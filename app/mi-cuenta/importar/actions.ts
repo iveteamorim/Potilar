@@ -1,5 +1,6 @@
 'use server';
 
+import { publicContactEmail } from '@/lib/publicContactEmail';
 import {syncOwner} from '@/lib/crmSync.server';
 import {downloadXml} from '@/lib/crmDownload';
 import { hasAdminImportAccess } from '@/lib/adminReturnSession';
@@ -258,6 +259,7 @@ async function insertImportedRows(rows: ImportRow[]) {
 
   const now = Date.now();
   const contactName = profile.company_name || profile.full_name || user.email || 'Anunciante';
+  const email = publicContactEmail(profile.email ?? user.email);
   const payload = acceptedRows.map((row, index) => ({
     owner_id: user.id,
     title: row.title,
@@ -279,8 +281,8 @@ async function insertImportedRows(rows: ImportRow[]) {
     contact_name: contactName,
     contact_phone: profile.phone ?? null,
     contact_whatsapp: profile.phone ?? null,
-    contact_email: profile.email ?? user.email ?? null,
-    contact_methods: profile.phone ? ['whatsapp'] : ['email'],
+    contact_email: email ?? null,
+    contact_methods: profile.phone ? ['whatsapp'] : email ? ['email'] : [],
     status: 'pending',
     payment_status: 'not_required',
     publication_kind: 'free'

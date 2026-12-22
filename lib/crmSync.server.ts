@@ -1,3 +1,4 @@
+import { publicContactEmail } from '@/lib/publicContactEmail';
 import { cache } from 'react';
 import { createHash } from 'node:crypto';
 import { comparePortfolio, confirmPairs, type Links } from './crmLinks';
@@ -105,6 +106,7 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
     .eq('id', owner)
     .single();
   if (error || !profile || (profile.role !== 'admin' && !['imobiliaria', 'corretor'].includes(profile.account_type))) throw Error('professional');
+  const email = publicContactEmail(profile.email);
   const xml = await downloadXml(url);
   const rows = parseCrm(xml);
   const source = checkedUrl(url).href;
@@ -151,8 +153,8 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
         contact_name: profile.company_name || profile.full_name || 'Anunciante',
         contact_phone: profile.phone,
         contact_whatsapp: profile.phone,
-        contact_email: profile.email,
-        contact_methods: profile.phone ? ['whatsapp'] : ['email'],
+        contact_email: email ?? null,
+        contact_methods: profile.phone ? ['whatsapp'] : email ? ['email'] : [],
       });
       continue;
     }

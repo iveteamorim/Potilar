@@ -1,3 +1,5 @@
+import { isAdminCreatedBroker } from '@/lib/adminCreatedBroker';
+import { isPortfolioManagerEmail } from '@/lib/portfolioManagerEmail';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -21,6 +23,7 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json()) as ProfileAccountBody;
   const fullName = String(body.full_name ?? '').trim();
+  const editEmail = body.email !== undefined && !isAdminCreatedBroker(user) && !isPortfolioManagerEmail(user.email);
   const nextEmail = String(body.email ?? '').trim().toLowerCase();
   const phone = normalizeContactPhone(String(body.phone ?? ''));
 
@@ -28,7 +31,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Informe seu nome.' }, { status: 400 });
   }
 
-  if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+  if (editEmail && (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail))) {
     return NextResponse.json({ error: 'Informe um email válido.' }, { status: 400 });
   }
 
@@ -49,7 +52,7 @@ export async function PATCH(request: Request) {
   }
 
   let emailConfirmationSent = false;
-  if (nextEmail !== (user.email ?? '').toLowerCase()) {
+  if (editEmail && nextEmail !== (user.email ?? '').toLowerCase()) {
     const { error: emailError } = await supabase.auth.updateUser({ email: nextEmail });
 
     if (emailError) {

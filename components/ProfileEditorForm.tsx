@@ -116,7 +116,7 @@ export default function ProfileEditorForm({
           <div>
             <h2 className="text-xl font-semibold text-slate-950 dark:text-white">Dados da conta</h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Veja e edite seus dados basicos. Se trocar o email, precisa confirmar pelo codigo enviado.
+              {email === undefined ? 'Atualize seu nome e telefone.' : 'Se alterar o e-mail, confirme a mudança com o código enviado.'}
             </p>
           </div>
 

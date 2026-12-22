@@ -70,6 +70,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
     // The document is only retrieved for the authenticated profile.
   }
   const creci = profile?.creci || portfolio?.creci || '';
+  const hideEmail = isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email);
   const isAgency = profile?.account_type === 'imobiliaria';
   const documentLabel = isAgency ? 'CNPJ' : 'CPF';
   const creciLabel = isAgency ? 'CRECI PJ' : 'CRECI';
@@ -112,7 +113,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         <div>
           <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">Dados da conta</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            Nome, email, telefone e tipo de conta usados no Potilar.
+            {hideEmail ? 'Nome, telefone e tipo de conta usados na PotiLar.' : 'Nome, e-mail, telefone e tipo de conta usados na PotiLar.'}
           </p>
           {profile?.public_slug && (
             <p className="mt-3 text-sm font-semibold text-ocean-700">
@@ -152,7 +153,7 @@ export default async function PerfilPublicoPage({ searchParams }: { searchParams
         </section>}
         <ProfileEditorForm
           fullName={profile?.full_name ?? ''}
-          email={isAdminCreatedBroker(user) || isPortfolioManagerEmail(user.email) ? undefined : user.email ?? ''}
+          email={hideEmail ? undefined : user.email ?? ''}
           phone={profile?.phone ?? ''}
           publicSlug={publicSlug}
           accountType={isAgency ? 'imobiliaria' : profile?.account_type ?? 'particular'}

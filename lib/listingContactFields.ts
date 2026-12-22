@@ -1,3 +1,4 @@
+import { publicContactEmail } from './publicContactEmail';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Property } from '@/data/properties';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -100,7 +101,7 @@ function mergeContact(property: Property, contact: ListingContactRow) {
     contactName: contact.contact_name ?? property.contactName,
     contactPhone: contact.contact_phone ?? property.contactPhone,
     contactWhatsapp: contact.contact_whatsapp ?? property.contactWhatsapp,
-    contactEmail: contact.contact_email ?? property.contactEmail,
+    contactEmail: publicContactEmail(contact.contact_email ?? property.contactEmail, contactMethods),
     contactMethods: contactMethods.length > 0 ? contactMethods : property.contactMethods
   };
 }

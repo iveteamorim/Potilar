@@ -1,3 +1,4 @@
+import { publicContactEmail } from './publicContactEmail';
 import type { Property } from '@/data/properties';
 import { isActiveFeaturedListing } from './listingLifecycle';
 import { distanceKm, isDefaultListingCoordinate, isKnownCityCenterCoordinate, isLatLngInsideRn, resolveListingCoordinates } from './locationCoordinates';
@@ -135,7 +136,7 @@ export function listingRowToProperty(row: ListingRow): Property {
     contactName: row.contact_name ?? undefined,
     contactPhone: row.contact_phone ?? undefined,
     contactWhatsapp: row.contact_whatsapp ?? undefined,
-    contactEmail: row.contact_email ?? undefined,
+    contactEmail: publicContactEmail(row.contact_email, row.contact_methods),
     contactMethods: row.contact_methods ?? undefined,
     description: row.description,
     features: row.features,
