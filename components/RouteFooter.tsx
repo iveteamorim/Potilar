@@ -25,12 +25,22 @@ function ShortFooter() {
 export default function RouteFooter() {
   const pathname = usePathname();
 
-  if (pathname === '/mi-cuenta/mensagens') {
-    return null;
-  }
-
-  if (pathname === '/mi-cuenta' || pathname.startsWith('/mi-cuenta/')) {
-    return <Footer className="hidden desktop:block" />;
+  const account = pathname === '/mi-cuenta' || pathname.startsWith('/mi-cuenta/');
+  if (account || pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <footer className={'border-t border-sand-200 px-3 py-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300 print:hidden' +
+        (account ? ' mb-[calc(5rem+env(safe-area-inset-bottom))] desktop:mb-0' : '')}>
+        <nav aria-label="Rodapé" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span>© {new Date().getFullYear()} PotiLar</span>
+          <span aria-hidden="true">·</span>
+          <Link className="py-1 hover:underline" href="/privacidade">Privacidade</Link>
+          <span aria-hidden="true">·</span>
+          <Link className="py-1 hover:underline" href="/termos-de-uso">Termos de Uso</Link>
+          <span aria-hidden="true">·</span>
+          <Link className="py-1 hover:underline" href="/faq">Ajuda</Link>
+        </nav>
+      </footer>
+    );
   }
 
   if (/^\/(anunciante|vitrine|imoveis)\/[^/]+$/.test(pathname)) {
