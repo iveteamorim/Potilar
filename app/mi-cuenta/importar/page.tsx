@@ -1,5 +1,5 @@
 import {feedSummary} from '@/lib/crmSync.server';
-import { readAdminReturnSession } from '@/lib/adminReturnSession';
+import { hasAdminImportAccess, readAdminReturnSession } from '@/lib/adminReturnSession';
 import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -67,7 +67,8 @@ export default async function ImportarPage({
     redirect('/mi-cuenta');
   }
 
-  const unlimited = profile.role === 'admin' || !!readAdminReturnSession();
+  const managingBroker = await hasAdminImportAccess(user.id);
+  const unlimited = profile.role === 'admin' || managingBroker;
   const importableSlots = unlimited ? Infinity : (await getListingCapacitySnapshot(user.id, profile)).importableSlots;
   const errorMessage = unlimited && searchParams?.error === 'csv' ? 'Confira as colunas e os dados da planilha.' : getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
   const portalImportNeedsFallback = searchParams?.error === 'portal_fetch' || searchParams?.error === 'portal_empty';
@@ -89,6 +90,11 @@ export default async function ImportarPage({
         <header className="text-center">
           <h1 className="font-display text-4xl font-bold text-slate-950 dark:text-white sm:text-5xl">Importar carteira</h1>
           <p className="mt-3 text-base sm:text-xl text-slate-600 dark:text-slate-300">Revise os im&oacute;veis importados antes de publicar.</p>
+          {!unlimited && readAdminReturnSession() && (
+            <p role="alert" className="mt-3 text-sm font-semibold text-amber-800">
+              Para importar como administrador, volte ao painel administrativo e abra novamente a conta do corretor. Não é preciso contratar um plano.
+            </p>
+          )}
         </header>
 
         <nav aria-label="M&eacute;todos de importa&ccedil;&atilde;o" className="grid grid-cols-3 divide-x divide-sand-200 overflow-hidden rounded-xl border border-sand-200 dark:divide-slate-700 dark:border-slate-700">
@@ -153,7 +159,7 @@ export default async function ImportarPage({
               </form>
             </div>
           ) : method === 'planilha' ? (
-            <SpreadsheetImportForm canRepair={!!readAdminReturnSession()} slots={importableSlots} action={importListingsFromCsv} />
+            <SpreadsheetImportForm canRepair={managingBroker} slots={importableSlots} action={importListingsFromCsv} />
           ) : (
             <form action={isPortal ? importListingsFromPortal : importListingsFromXml} className="space-y-4">
               <div>

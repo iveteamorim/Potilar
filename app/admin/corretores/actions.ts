@@ -293,7 +293,7 @@ export async function openCorretorPanel(formData: FormData) {
       throw new Error('Volte ao admin antes de abrir outra conta.');
     }
 
-    const { admin, supabase } = await requireAdmin();
+    const { admin, supabase, userId: adminId } = await requireAdmin();
     const brokerId = String(formData.get('id') ?? '').trim();
     if (!/^[0-9a-f-]{36}$/i.test(brokerId)) throw new Error('Corretor inválido.');
 
@@ -312,7 +312,7 @@ export async function openCorretorPanel(formData: FormData) {
     const tokenHash = link.data?.properties?.hashed_token;
     if (link.error || !tokenHash) throw new Error(link.error?.message ?? 'Não foi possível abrir o painel.');
 
-    writeAdminReturnSession({ refreshToken: session.refresh_token, name: row.full_name });
+    writeAdminReturnSession({ adminId, brokerId: user.id, refreshToken: session.refresh_token, name: row.full_name });
 
     const { error: verifyError } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,

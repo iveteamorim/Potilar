@@ -1,3 +1,4 @@
+import { createAdminClient } from './supabase/admin';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
 
@@ -7,6 +8,9 @@ const MAX_AGE_SECONDS = 60 * 60 * 6;
 type SavedAdminSession = {
   refreshToken: string;
   name: string;
+  adminId?: string;
+  brokerId?: string;
+  expiresAt?: number;
 };
 
 function secret() {
@@ -39,14 +43,14 @@ export function readAdminReturnSession(): SavedAdminSession | null {
 
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Partial<SavedAdminSession>;
     if (!parsed.refreshToken || !parsed.name) return null;
-    return { refreshToken: parsed.refreshToken, name: parsed.name };
+    return { refreshToken: parsed.refreshToken, name: parsed.name, adminId: parsed.adminId, brokerId: parsed.brokerId, expiresAt: parsed.expiresAt };
   } catch {
     return null;
   }
 }
 
-export function writeAdminReturnSession(session: SavedAdminSession) {
-  const payload = Buffer.from(JSON.stringify(session), 'utf8').toString('base64url');
+export function writeAdminReturnSession(session: Required<Omit<SavedAdminSession, 'expiresAt'>>) {
+  const payload = Buffer.from(JSON.stringify({ ...session, expiresAt: Date.now() + MAX_AGE_SECONDS * 1000 }), 'utf8').toString('base64url');
   cookies().set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -64,4 +68,12 @@ export function clearAdminReturnSession() {
     path: '/',
     maxAge: 0
   });
+}
+
+export async function hasAdminImportAccess(ownerId: string): Promise<boolean> {
+  const saved = readAdminReturnSession();
+  if (!saved?.adminId || saved.brokerId !== ownerId || !saved.expiresAt || saved.expiresAt <= Date.now()) return false;
+  const { data, error } = await createAdminClient().from('profiles')
+    .select('role').eq('id', saved.adminId).maybeSingle();
+  return !error && data?.role === 'admin';
 }

@@ -2,11 +2,12 @@
 
 import {syncOwner} from '@/lib/crmSync.server';
 import {downloadXml} from '@/lib/crmDownload';
-import { readAdminReturnSession } from '@/lib/adminReturnSession';
+import { hasAdminImportAccess } from '@/lib/adminReturnSession';
 import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/slugify';
 import { cities as RN_CITIES } from '@/data/cities';
 import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
@@ -187,7 +188,7 @@ export async function importListingsFromCsv(formData: FormData) {
     redirect('/mi-cuenta/importar?error=professional');
   }
 
-  const parsed = parseSpreadsheet(csv, profile.role === 'admin' || !!readAdminReturnSession());
+  const parsed = parseSpreadsheet(csv, profile.role === 'admin' || await hasAdminImportAccess(user.id));
   if (parsed.error) redirect('/mi-cuenta/importar?error=csv');
   const rows = parsed.rows.map(row => row.listing);
 
@@ -196,7 +197,7 @@ export async function importListingsFromCsv(formData: FormData) {
   }
 
   if (formData.get('mode') === 'repair') {
-    if (!readAdminReturnSession()) redirect('/mi-cuenta/importar?error=professional');
+    if (!(await hasAdminImportAccess(user.id))) redirect('/mi-cuenta/importar?error=professional');
     let repaired = 0;
     for (const row of rows) {
       // Only repair the exact signature of the old split-on-comma bug.
@@ -244,7 +245,8 @@ async function insertImportedRows(rows: ImportRow[]) {
   }
 
   const snapshot = await getListingCapacitySnapshot(user.id, profile);
-  const unlimited = profile.role === 'admin' || !!readAdminReturnSession();
+  const managingBroker = await hasAdminImportAccess(user.id);
+  const unlimited = profile.role === 'admin' || managingBroker;
   const availableSlots = unlimited ? Infinity : snapshot.importableSlots;
 
   if (availableSlots <= 0) {
@@ -284,11 +286,14 @@ async function insertImportedRows(rows: ImportRow[]) {
     publication_kind: 'free'
   }));
 
-  let { error } = await supabase.from('listings').insert(payload as any);
+  // The broker's database session still enforces the plan during admin access.
+  // Only verified administrators can elevate this write, with owner_id fixed above.
+  const writer = unlimited ? createAdminClient() : supabase;
+  let { error } = await writer.from('listings').insert(payload as any);
 
   if (error && /publication_kind|column|schema cache/i.test(error.message)) {
     const legacyPayload = payload.map(({ publication_kind: _kind, ...row }) => row);
-    const retry = await supabase.from('listings').insert(legacyPayload as any);
+    const retry = await writer.from('listings').insert(legacyPayload as any);
     error = retry.error;
   }
 
@@ -311,7 +316,7 @@ export async function manageXml(formData:FormData) {
   if(action!=='connect' && action!=='run' && action!=='disconnect') return;
   let issue='';
   try {
-    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim(), !!readAdminReturnSession());
+    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim(), await hasAdminImportAccess(user.id));
   } catch(error) {
     issue=error instanceof Error && /^xml_[a-z]+$/.test(error.message)?error.message:'xml_invalid';
   }
@@ -480,7 +485,7 @@ export async function importListingsFromPortal(formData: FormData) {
   }
 
   const html = (await response.text()).slice(0, 6_000_000);
-  const rows = parseRowsFromPortalHtml(html, portalUrl, profile.role === 'admin' || !!readAdminReturnSession());
+  const rows = parseRowsFromPortalHtml(html, portalUrl, profile.role === 'admin' || await hasAdminImportAccess(user.id));
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=portal_empty');
