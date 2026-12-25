@@ -172,19 +172,14 @@ function Pricing() {
 
 function Integration() {
   return (
-    <section id="integracao-crm" className={styles.crm} aria-labelledby="crm-heading">
-      <div>
-        <p className={styles.label}>Integração com seu CRM imobiliário</p>
-        <h2 id="crm-heading">Publique sem recadastrar cada imóvel</h2>
-        <p>Importe sua carteira por planilha ou sincronize preços, fotos e disponibilidade com um XML compatível.</p>
-        <Link href="/contato#formulario" className={styles.action}>Consultar integração <ArrowRight size={17} /></Link>
-      </div>
+    <section id="integracao-crm" className={styles.crm} aria-label="Integração com CRM">
       <div>
         <ol className={styles.flow}>
           <li><span><PanelsTopLeft /></span>Seu CRM</li>
           <li><span><RefreshCw /></span>Integração XML</li>
           <li><span><House /></span>PotiLar</li>
         </ol>
+        <Link href="/contato#formulario" className={styles.action}>Consultar integração <ArrowRight size={17} /></Link>
         <ul className={styles.providers}>
           {providers.map(name => <li key={name}>{name}</li>)}
         </ul>

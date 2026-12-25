@@ -75,8 +75,10 @@
 .offer .action {color:#063c32; background:#80edbd}
 .offer .action:hover {background:#abffda}
 .skyline {position:absolute; z-index:-1; bottom:-2px; right:13%; height:96%; width:auto; opacity:.17; pointer-events:none}
-.crm,.split,.columns {display:grid; grid-template-columns: 1fr 1.2fr; align-items:center; gap:clamp(38px,6vw,96px)}
-.crm h2 + p,.split h2 + p {margin-top:14px}
+.crm {text-align:center}
+.crm > div {max-width:760px; margin:auto}
+.split,.columns {display:grid; grid-template-columns: 1fr 1.2fr; align-items:center; gap:clamp(38px,6vw,96px)}
+.split h2 + p {margin-top:14px}
 .crm .action,.split .link {margin-top:22px}
 .flow {display:grid; grid-template-columns:1fr 1fr 1fr; position:relative; isolation:isolate}
 .flow li {position:relative; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; font-size:14px; font-weight:750}
@@ -112,13 +114,12 @@
   .cards article {padding:18px}
   .cards h3 {font-size:19px}
   .cards :is(li,p) {font-size:13px}
-  .crm {grid-template-columns:1fr 1.15fr; gap:24px}
   .enterprise {padding:30px}
 }
 @media(max-width:760px) {
   .page {padding:0 18px 62px}
   .page section + section {margin-top:42px; padding-top:40px}
-  .cards,.crm,.split,.columns {grid-template-columns:1fr; gap:24px}
+  .cards,.split,.columns {grid-template-columns:1fr; gap:24px}
   .cards {margin-top:20px; gap:16px}
   .cards article {padding:22px}
   .cards h3 {font-size:22px}
@@ -130,7 +131,6 @@
   .enterprise {padding:26px 22px; gap:22px}
   .offer {text-align:left}
   .skyline {height:58%; right:-15%}
-  .crm {gap:30px}
   .flow li {font-size:12px; line-height:1.35}
   .flow span {width:48px; height:48px}
   .flow span svg {width:23px; height:23px}
