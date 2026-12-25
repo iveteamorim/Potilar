@@ -111,12 +111,17 @@
 .item dd {white-space:nowrap; font-weight:750; font-variant-numeric:tabular-nums}
 .item small {display:block; font-size:13px; font-weight:450; color:var(--body); margin-top:3px}
 .split {align-items:start}
-.page details {border-bottom:1px solid var(--line)}
-.page summary {cursor:pointer; list-style:none; font-weight:700; padding-block:17px}
-.page summary::-webkit-details-marker {display:none}
-.page details:first-child summary {padding-top:3px}
-.page details[open] svg {transform:rotate(180deg)}
-.page details p {padding-bottom:18px}
+.faq h2 {margin-bottom:20px}
+.faq details {border:1px solid var(--line); border-radius:9px; background:var(--surface)}
+.faq details + details {margin-top:8px}
+.faq summary {cursor:pointer; list-style:none; font-weight:750; line-height:1.45; padding:11px 16px; background:color-mix(in srgb,var(--ink) 3%,var(--surface)); border-radius:8px}
+.faq summary::-webkit-details-marker {display:none}
+.faq summary svg {flex:none}
+.faq summary:hover {background:var(--wash)}
+.faq details[open] summary {background:#dcf3fd; color:#103751; border-radius:8px 8px 0 0}
+.faq details[open] svg {transform:rotate(180deg)}
+.faq details p {padding:12px 16px; color:var(--ink)}
+.faq .link {margin-top:20px}
 @media(max-width:950px) {
   .page {padding-inline:20px}
   .cards {gap:12px}

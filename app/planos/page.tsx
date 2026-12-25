@@ -74,8 +74,8 @@ const faqs = [
     'Não. A PotiLar funciona como plataforma de divulgação. A conversa e a negociação acontecem diretamente com você.'
   ],
   [
-    'Preciso pagar para criar conta de Corretor ou Imobiliária?',
-    `Não. A conta é grátis. Corretor começa com ${getFreeActiveLimit('corretor')} imóveis ativos grátis. Imobiliária começa com ${getFreeActiveLimit('imobiliaria')}. O plano mensal só entra quando você quiser mais capacidade.`
+    'Preciso pagar para criar conta de corretor ou imobiliária?',
+    `Não. A conta é grátis e inclui ${getFreeActiveLimit('corretor')} imóveis ativos para corretores e imobiliárias.`
   ],
   [
     'O plano tem fidelidade?',
@@ -239,17 +239,15 @@ export default function PlanosPage() {
         ))}</dl>
       </section>
 
-      <section className={styles.split}>
-        <div>
-          <h2>Perguntas frequentes</h2>
-          <Link href={contactHref} className={styles.link}>Falar com a PotiLar <ArrowRight size={17} /></Link>
-        </div>
-        <div>{faqs.map(([question, answer]) => (
-          <details key={question}>
+      <section className={styles.faq} id="perguntas-frequentes">
+        <h2 className={styles.accent}>Perguntas frequentes</h2>
+        {faqs.map(([question, answer], index) => (
+          <details key={question} open={index === 1}>
             <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary>
             <p>{answer}</p>
           </details>
-        ))}</div>
+        ))}
+        <Link href={contactHref} className={styles.link}>Falar com a PotiLar <ArrowRight size={17} /></Link>
       </section>
     </main>
   );
