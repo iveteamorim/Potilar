@@ -58,14 +58,14 @@ const comparison = [
 ];
 
 const extras = [
-  { title: 'Temporada', icon: Calendar, options: [
+  { title: 'Aluguel por temporada', description: `Seu anúncio fica ativo por ${PLANS.listing.seasonalDurationDays} dias.`, icon: Calendar, options: [
     { days: PLANS.listing.seasonalDurationDays, price: PLANS.listing.seasonalPrice }
   ] },
-  { title: 'Renovações', icon: RefreshCw, options: [
+  { title: 'Renovação de temporada', description: 'Mantenha seu anúncio ativo por mais tempo.', icon: RefreshCw, options: [
     { days: PLANS.listing.seasonalRenewal30DurationDays, price: PLANS.listing.seasonalRenewal30Price },
     { days: PLANS.listing.seasonalRenewal60DurationDays, price: PLANS.listing.seasonalRenewal60Price }
   ] },
-  { title: 'Destaques', icon: Star, options: Object.values(PLANS.highlights) }
+  { title: 'Destaque de anúncio', description: 'Dê mais visibilidade ao seu imóvel.', icon: Star, options: Object.values(PLANS.highlights) }
 ];
 
 const faqs = [
@@ -211,12 +211,13 @@ export default function PlanosPage() {
       <section id="extras" className={styles.extras}>
         <h2 className={styles.accent}>Destaques, renovações e temporada</h2>
         <div className={styles.columns}>
-          {extras.map(({ title, icon: Icon, options }) => (
+          {extras.map(({ title, description, icon: Icon, options }) => (
             <div key={title}>
               <h3><Icon size={22} />{title}</h3>
+              <p>{description}</p>
               <dl>{options.map(({ days, price }) => (
                 <div key={days}>
-                  <dt>{days} dias —</dt>
+                  <dt>{days} dias</dt>
                   <dd>{formatPlanPrice(price)}</dd>
                 </div>
               ))}</dl>

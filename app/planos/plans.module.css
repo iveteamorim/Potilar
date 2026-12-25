@@ -77,7 +77,7 @@
 .skyline {position:absolute; z-index:-1; bottom:-2px; right:13%; height:96%; width:auto; opacity:.17; pointer-events:none}
 .crm {text-align:center}
 .crm > div {max-width:760px; margin:auto}
-.columns {display:grid}
+.columns {display:grid; grid-template-rows:auto auto 1fr}
 .flow {display:grid; grid-template-columns:1fr 1fr 1fr; position:relative; isolation:isolate}
 .flow li {position:relative; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; font-size:14px; font-weight:750}
 .flow span {background:var(--wash); color:var(--blue); display:grid; place-items:center; height:66px; width:66px; border-radius:50%}
@@ -99,12 +99,13 @@
 .badge {display:inline-block; border-radius:9px; color:#08612b; background:#cff3d5; padding:3px 9px; font-size:.9em; font-weight:750}
 .page section.extras {border:0; padding:0; margin-top:44px}
 .columns {grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:20px; gap:16px; align-items:stretch}
-.columns>div {border:1px solid var(--line); padding:clamp(12px,1.8vw,22px); border-radius:12px}
-.columns h3 {justify-content:start; font-size:18px; gap:10px; margin-bottom:16px}
-.columns svg {color:var(--blue)}
+.columns>div {display:grid; grid-row:span 3; grid-template-rows:subgrid; row-gap:8px; border:1px solid var(--line); padding:clamp(12px,1.8vw,22px); border-radius:12px}
+.columns h3 {justify-content:start; font-size:17px; gap:9px; line-height:1.35}
+.columns p {font-size:14px; line-height:1.5}
+.columns svg {flex:none; color:var(--blue)}
 .columns>div:nth-child(2) svg,.columns dd {color:var(--green)}
-.columns dl div {display:flex; gap:5px; background:color-mix(in srgb,currentColor 5%,transparent); border-radius:6px; padding:8px 10px; margin-top:5px; font-size:14px; font-weight:600}
-.columns dd {font-weight:800}
+.columns dl div {display:flex; justify-content:space-between; gap:5px; background:color-mix(in srgb,currentColor 5%,transparent); border-radius:6px; padding:8px 10px; margin-top:5px; font-size:14px; font-weight:600}
+.columns dd {font-weight:800; white-space:nowrap}
 .particular {display:grid; grid-template-columns:1fr auto; align-items:center; gap:20px}
 .particular dl {grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
 .particular .action {grid-area:1/2}
@@ -134,7 +135,7 @@
 }
 @media(max-width:700px) {
   .columns {grid-template-columns:1fr; gap:12px}
-  .columns dl div {justify-content:space-between}
+  .columns {grid-template-rows:none}
   .badge {padding:3px}
 }
 @media(max-width:760px) {
