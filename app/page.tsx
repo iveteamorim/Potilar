@@ -90,12 +90,7 @@ async function getApprovedListings(): Promise<Property[]> {
   try {
     const supabase = createClient();
     const data = await fetchApprovedListingRows(supabase, { withContact: false });
-    const properties = orderListingsForDisplay((data as unknown as PublicListingRow[]).map(toProperty));
-    try {
-      return await enrichPublicListings(supabase, properties);
-    } catch {
-      return properties;
-    }
+    return orderListingsForDisplay((data as unknown as PublicListingRow[]).map(toProperty));
   } catch {
     return [];
   }
@@ -155,12 +150,15 @@ async function getHomeNews(): Promise<NewsArticle[]> {
 }
 
 export default async function HomePage() {
-  const approvedListings = await getApprovedListings();
+  let approvedListings = await getApprovedListings();
   const newsArticles = await getHomeNews();
   const supabase = createClient();
   let featured = await loadHomeFeaturedListings(supabase, approvedListings);
   try {
-    featured = await enrichPublicListings(supabase, featured);
+    // The map and carousel use the same owners. Load their profiles in one batch.
+    const all = await enrichPublicListings(supabase, [...approvedListings, ...featured]);
+    featured = all.slice(approvedListings.length);
+    approvedListings = all.slice(0, approvedListings.length);
   } catch {
     // Keep the dedicated featured set even if advertiser enrichment fails.
   }

@@ -1,3 +1,4 @@
+import { readPublicCatalog } from './publicDataCache';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getPublicListingExpiryFilterIso, isListingExpired } from '@/lib/listingLifecycle';
 import { enrichFeaturedListingRows } from '@/lib/listingFeaturedFields';
@@ -141,7 +142,7 @@ export async function fetchApprovedListingRows(supabase: SupabaseClient, options
   let rpcRows: Record<string, unknown>[] = [];
 
   if (canUsePublicRpc) {
-    const rpcResult = await supabase.rpc('get_public_approved_listings');
+    const rpcResult = await readPublicCatalog(supabase);
 
     if (!rpcResult.error && (rpcResult.data?.length ?? 0) > 0) {
       rpcRows = (rpcResult.data ?? []).map((listing: Record<string, unknown>) =>

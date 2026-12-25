@@ -4,7 +4,7 @@ import { NEW_PROFESSIONAL_LIMIT, PROFESSIONAL_QUOTA_START } from '@/lib/listingC
 import { BASE_URL } from '@/lib/config';
 import { brokerClaimHash, newBrokerToken } from '@/lib/brokerPortfolio.server';
 import { randomBytes } from 'crypto';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { clearAdminReturnSession, readAdminReturnSession, writeAdminReturnSession } from '@/lib/adminReturnSession';
 import { buildPublicProfileSlug } from '@/lib/publicProfile';
@@ -196,6 +196,7 @@ export async function createPendingCorretores(lines: string, accountType: AdminA
     }
   }
 
+  revalidateTag('public-professionals');
   revalidatePath('/admin/corretores');
   return { created, skipped };
 }
@@ -221,6 +222,7 @@ export async function restoreBrokerType(id: string) {
   const { error } = await admin.from('profiles').update({ account_type: 'corretor' })
     .eq('id', id).eq('role', 'owner').eq('account_type', 'particular').select('id').single();
   if (error) throw new Error(error.message);
+  revalidateTag('public-professionals');
   revalidatePath('/admin/corretores');
 }
 
@@ -269,6 +271,7 @@ export async function grantCorretorAccess(id: string): Promise<CreatedCorretorAc
 
   if (error || !user.email) throw new Error(error?.message ?? 'Não foi possível gerar o acesso.');
 
+  revalidateTag('public-professionals');
   revalidatePath('/admin/corretores');
 
   return {
@@ -388,5 +391,6 @@ export async function removePendingCorretor(id: string) {
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw new Error(error.message);
 
+  revalidateTag('public-professionals');
   revalidatePath('/admin/corretores');
 }

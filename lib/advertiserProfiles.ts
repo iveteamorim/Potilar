@@ -1,3 +1,4 @@
+import { cachedPublicProfiles } from './publicDataCache';
 import { applyOwnerContacts } from './ownerContacts.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Property } from '@/data/properties';
@@ -43,6 +44,12 @@ async function attachListingOwnerIds(supabase: SupabaseClient, properties: Prope
 
 async function loadAdvertiserProfileRows(supabase: SupabaseClient, ownerIds: string[]) {
   if (ownerIds.length === 0) return [] as AdvertiserProfileRow[];
+
+  try {
+    return await cachedPublicProfiles([...ownerIds].sort()) as AdvertiserProfileRow[];
+  } catch {
+    // Older schemas and transient errors use the original uncached path.
+  }
 
   const rpcResult = await supabase.rpc('get_public_advertiser_profiles', { profile_ids: ownerIds });
   if (!rpcResult.error && rpcResult.data?.length) {

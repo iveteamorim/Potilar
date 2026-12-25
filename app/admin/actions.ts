@@ -3,7 +3,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { afterApproval } from '@/lib/portfolioCourtesy.server';
 import { approvalGroups } from '@/lib/bulkApproval';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { PLANS, getHighlightDurationDays } from '@/lib/plans';
@@ -154,6 +154,7 @@ export async function updateListingStatus(formData: FormData) {
     }
 
     revalidatePath('/admin');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -203,6 +204,7 @@ export async function ensureApprovedListingExpiries<
     return listings;
   }
 
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
 
@@ -230,6 +232,7 @@ export async function setMainImage(formData: FormData) {
     if (error) throw new Error(error.message);
 
     revalidatePath('/admin');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -290,6 +293,7 @@ export async function updateListingPaymentStatus(formData: FormData) {
 
     revalidatePath('/admin');
     revalidatePath('/mi-cuenta');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -365,6 +369,7 @@ export async function updateHighlightStatus(formData: FormData) {
     }
 
     revalidatePath('/admin');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -423,6 +428,7 @@ export async function grantHighlight(formData: FormData) {
 
     revalidatePath('/admin');
     revalidatePath('/mi-cuenta');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {
@@ -454,8 +460,10 @@ export async function updateCreciVerification(ownerId: string, creci: string, ve
   }
   revalidatePath('/admin');
   revalidatePath('/admin/corretores');
+  revalidateTag('public-professionals');
   revalidatePath('/anunciante/[slug]', 'page');
   revalidatePath('/imoveis/[slug]', 'page');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   return null;
@@ -515,6 +523,7 @@ export async function updateListingPropertyType(formData: FormData) {
     }
 
     revalidatePath('/admin');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
   } catch (error) {

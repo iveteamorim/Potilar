@@ -9,7 +9,12 @@ type ListingFeaturedRow = {
 };
 
 export async function enrichFeaturedListingRows<T extends ListingFeaturedRow>(supabase: SupabaseClient, rows: T[]) {
-  const ids = rows.filter((row) => row.featured_plan).map((row) => row.id);
+  // A null end date is legitimate. Only older projections omit these fields.
+  const ids = [...new Set(rows.filter(row => row.featured_plan && (
+    row.featured_payment_status === undefined ||
+    row.featured_starts_at === undefined ||
+    row.featured_expires_at === undefined
+  )).map(row => row.id))];
   if (ids.length === 0) return rows;
 
   const featuredById = new Map<string, ListingFeaturedRow>();

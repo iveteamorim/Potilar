@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -73,6 +73,7 @@ export async function updateProfessionalProfile(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-professionals');
   revalidatePath('/mi-cuenta/perfil');
   if (nextSlug) revalidatePath(`/anunciante/${nextSlug}`);
   redirect('/mi-cuenta?secao=perfil-publico&profile_success=1');
@@ -178,6 +179,7 @@ export async function updateListingContact(formData: FormData) {
     revalidatePath(`/imoveis/${listing.slug}`);
   }
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?contact_success=1');
@@ -212,6 +214,7 @@ export async function setMainImage(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?image_success=1');
@@ -252,6 +255,7 @@ export async function requestListingHighlight(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect(`/mi-cuenta/pagar/${id}?tipo=highlight`);
@@ -274,6 +278,7 @@ export async function cancelListingHighlight(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?highlight_cancelled=1');
@@ -352,6 +357,7 @@ export async function updateOwnListingStatus(formData: FormData) {
     }
 
     revalidatePath('/mi-cuenta');
+    revalidateTag('public-listings');
     revalidatePath('/imoveis');
     revalidatePath('/');
     if (result.status === 'payment_required') {
@@ -367,6 +373,7 @@ export async function updateOwnListingStatus(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?listing_paused=1');
@@ -470,6 +477,7 @@ export async function requestAccountDeletion(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?account_delete_requested=1');
@@ -498,6 +506,7 @@ export async function deleteOwnListing(formData: FormData) {
   }
 
   revalidatePath('/mi-cuenta');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
   redirect('/mi-cuenta?listing_deleted=1');

@@ -1,7 +1,7 @@
 'use server';
 
 import { FREE_PHOTO_LIMIT, photoLimitFor, validGallery } from '@/lib/photoLimits';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { canRequestPrice } from '@/lib/listingPrice';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -318,6 +318,7 @@ function revalidateListingPaths(
   }
   revalidatePath('/mi-cuenta');
   revalidatePath('/admin');
+  revalidateTag('public-listings');
   revalidatePath('/imoveis');
   revalidatePath('/');
 }
