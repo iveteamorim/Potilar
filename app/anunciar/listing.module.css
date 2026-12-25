@@ -5,7 +5,7 @@
   --muted: #47505a;
   background: var(--paper);
   color: #10182b;
-  padding: clamp(24px, 3vw, 46px) 16px;
+  padding: clamp(20px, 2vw, 32px) 16px;
   font-family: var(--font-jakarta), sans-serif;
 }
 :global(.dark) .page {
@@ -15,22 +15,22 @@
   --muted: #cbd5e1;
   color: #f1f5f9;
 }
-.page > div {max-width: 1120px; margin: auto}
-.intro {text-align: center; margin-bottom: 32px; text-wrap: balance}
+.page > div {max-width: 920px; margin: auto}
+.intro {text-align: center; margin-bottom: 22px; text-wrap: balance}
 .intro h1,.panel h2 {font-family: inherit; font-weight: 800; letter-spacing: -.035em; line-height: 1.2}
-.intro h1 {font-size: clamp(27px, 3.2vw, 42px)}
-.intro p {margin-top: 8px; color: var(--green); font-weight: 700; font-size: clamp(18px, 2vw, 28px)}
+.intro h1 {font-size: clamp(24px, 2.7vw, 34px)}
+.intro p {margin-top: 8px; color: var(--green); font-weight: 700; font-size: clamp(16px, 1.7vw, 21px)}
 .steps {
-  --size: 44px;
+  --size: 36px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(5,1fr);
-  margin: 0 auto 30px;
-  max-width: 990px;
+  margin: 0 auto 20px;
+  max-width: 800px;
   isolation: isolate;
 }
 .steps::before {content: ""; position: absolute; inset: calc(var(--size)/2) 10% auto; height: 2px; background: #abb4bd; z-index: -1}
-.steps button {display: grid; justify-items: center; gap: 5px; font-size: 17px; font-weight: 600; color: var(--muted)}
+.steps button {display: grid; justify-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: var(--muted)}
 .steps span {
   width: var(--size);
   height: var(--size);
@@ -39,29 +39,30 @@
   background: var(--paper);
   border: 2px solid #abb4bd;
   border-radius: 50%;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 800;
 }
 .steps button:hover,.steps [aria-current] {color: var(--green); font-weight: 750}
 .steps button:hover span {border-color: var(--green)}
 .steps [aria-current] span,.actions .next {background: #116c21; border-color: #116c21; color: white}
-.panel {border: 1px solid var(--line); border-radius: 10px; padding: clamp(16px,2.2vw,28px)}
-.panel h2 {font-size: clamp(22px,2.4vw,32px)}
-.fields {display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 22px}
-.fields label {font-weight: 700}
-.fields input {display: block; font-size: 16px; font-weight: 450; margin-top: 7px; border-radius: 7px}
+.panel {border: 1px solid var(--line); border-radius: 10px; padding: clamp(14px,2vw,20px)}
+.panel h2 {font-size: clamp(20px,2vw,25px)}
+.fields {display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 16px}
+.fields label {font-weight: 700; font-size: 14px}
+.panel > section > .fields,.panel > section > .identity,.panel > section > .methods,.panel > .actions {margin-top: 14px}
+.fields input {display: block; font-size: 16px; font-weight: 450; margin-top: 5px; padding: 9px 12px; border-radius: 7px}
 
-.identity {border-top: 1px solid var(--line); padding-top: 18px}
-.identity summary {display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: clamp(17px,2vw,23px); cursor: pointer}
+.identity {border-top: 1px solid var(--line); padding-top: 14px}
+.identity summary {display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: clamp(16px,1.6vw,19px); cursor: pointer}
 .identity summary::-webkit-details-marker {display: none}
 .identity summary svg {flex: none}
 .identity[open] summary svg:last-child {transform: rotate(180deg)}
 .methods,.actions,.actions .next {display: flex; align-items: center}
-.methods {flex-wrap: wrap; gap: 10px 40px}
+.methods {flex-wrap: wrap; gap: 8px 26px; font-size: 14px}
 .methods label {display: flex; gap: 10px; align-items: center; min-height: 34px; cursor: pointer}
 .methods input {width: 21px; height: 21px; accent-color: #116c21}
-.actions {justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 20px}
-.actions button {font-size: 16px; padding: 11px 26px; border-radius: 8px; font-weight: 700}
+.actions {justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px}
+.actions button {font-size: 15px; padding: 10px 22px; border-radius: 8px; font-weight: 700}
 .actions button:first-child {border-color: var(--muted); color: inherit}
 .actions .next {gap: 8px}
 .actions .next:hover {background: #0a5619}

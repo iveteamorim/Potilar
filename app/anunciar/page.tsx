@@ -110,7 +110,7 @@ export default async function AnunciarPage({
             />
           </div>
         ) : (
-          <div className="glass-card mx-auto w-full max-w-3xl space-y-4 p-6 text-center sm:p-8">
+          <div className="glass-card mx-auto w-full max-w-xl space-y-3 p-4 text-center sm:p-5">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Crie sua conta para anunciar</h2>
             <p className="mx-auto max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-300">
               Para publicar e gerenciar seus anúncios, entre ou crie uma conta gratuita. Depois, clique em Anunciar imóvel dentro de Minha conta.
