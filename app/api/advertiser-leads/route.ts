@@ -7,7 +7,6 @@ function clean(value: unknown) {
 }
 
 function isValidEmail(value: string) {
-  if (!value) return true;
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 }
 
@@ -56,7 +55,7 @@ export async function POST(request: Request) {
     const { error } = await supabase.from('advertiser_leads').insert({
       name,
       whatsapp,
-      email: email || null,
+      email,
       city,
       advertiser_type: advertiserType,
       property_type: propertyType,

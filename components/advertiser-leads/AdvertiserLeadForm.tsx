@@ -52,8 +52,8 @@ export default function AdvertiserLeadForm() {
           <input name="whatsapp" required inputMode="tel" placeholder="DDD + número" className="w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
         </label>
         <label className="space-y-1.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">E-mail</span>
-          <input name="email" type="email" className="w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">E-mail (obrigatório)</span>
+          <input name="email" type="email" required autoComplete="email" pattern=".+@.+[.].+" className="w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
         </label>
         <label className="space-y-1.5">
           <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Cidade no RN</span>
