@@ -6,7 +6,8 @@ import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, ChevronDown, Eye, Sparkles, X } from 'lucide-react';
+import styles from '@/app/anunciar/listing.module.css';
+import { ArrowRight, ShieldCheck, Camera, ChevronDown, Eye, Sparkles, X } from 'lucide-react';
 import PrecoJustoRNAdvisor from '@/components/PrecoJustoRNAdvisor';
 import type { Property } from '@/data/properties';
 import {
@@ -763,46 +764,32 @@ export default function AnunciarForm({
   const previewTitle = title || [propertyType, transaction === 'Aluguel' ? 'para alugar' : transaction === 'Temporada' ? 'para temporada' : 'para venda'].filter(Boolean).join(' ') || 'Seu imóvel na Potilar';
 
   return (
-    <form className="glass-card overflow-hidden p-0">
-      <div className="border-b border-sand-200 bg-white/70 px-5 py-4 dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {steps.map((label, index) => {
-            const stepNumber = index + 1;
-            const isActive = activeStep === stepNumber;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => goToStep(stepNumber)}
-                className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
-                  isActive
-                    ? 'bg-ocean-600 text-white shadow-soft'
-                    : 'bg-sand-50 text-slate-600 hover:bg-sand-100 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
-                {stepNumber} {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="space-y-5 p-6">
+    <form className={styles.form}>
+      <nav className={styles.steps} aria-label="Etapas do anúncio">
+        {steps.map((label, index) => (
+          <button key={label} type="button" aria-current={activeStep === index + 1 ? 'step' : undefined}
+            onClick={() => goToStep(index + 1)}>
+            <span>{index + 1}</span>{label}
+          </button>
+        ))}
+      </nav>
+      <div className={styles.panel + ' space-y-5'}>
         {activeStep === 1 && (
           <section className="space-y-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ocean-600">Passo 1</p>
-              <h3 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">Quem está anunciando?</h3>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input type="text" placeholder="Nome" value={ownerName} onChange={(event) => setOwnerName(event.target.value)} className={inputClass} />
+            <h2>Quem está anunciando?</h2>
+            <div className={styles.fields}>
+              <label>Nome
+                <input type="text" autoComplete="name" value={ownerName} onChange={(event) => setOwnerName(event.target.value)} className={inputClass} />
+              </label>
               <div>
+                <label htmlFor="listing-phone">WhatsApp</label>
                 <input
+                  id="listing-phone"
+                  autoComplete="tel"
                   type="tel"
                   inputMode="tel"
                   maxLength={20}
-                  placeholder="+55 84 96972-4141"
+                  placeholder="+55 84 9XXXX-XXXX"
                   value={ownerPhone}
                   onChange={(event) => setOwnerPhone(formatContactPhoneInput(event.target.value))}
                   className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm dark:bg-slate-900 ${
@@ -817,18 +804,19 @@ export default function AnunciarForm({
                   </p>
                 )}
               </div>
+              <label>E-mail
+                <input type="email" autoComplete="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} className={inputClass} />
+              </label>
             </div>
 
-            <input type="email" placeholder="Email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} className={inputClass} />
-
             {accountType === 'particular' && (
-              <details className="rounded-2xl border border-sand-200 bg-sand-50 p-4 dark:border-slate-800 dark:bg-slate-900">
-                <summary className="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">Verificação de identidade</summary>
+              <details className={styles.identity}>
+                <summary><ShieldCheck aria-hidden="true" />Verificação de identidade<ChevronDown size={18} aria-hidden="true" /></summary>
                 <div className="mt-4">
                   <input
                     type="text"
                     inputMode="numeric"
-                    placeholder="CPF"
+                    aria-label="CPF" placeholder="CPF"
                     value={ownerDocument}
                     onChange={(event) => {
                       if (!hasLockedDocument) setOwnerDocument(formatCpfDocument(event.target.value));
@@ -851,13 +839,13 @@ export default function AnunciarForm({
               </details>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className={styles.methods}>
               {[
                 ['whatsapp', 'Mostrar WhatsApp'],
                 ['phone', 'Mostrar telefone'],
-                ['email', 'Mostrar email']
+                ['email', 'Mostrar e-mail']
               ].map(([value, label]) => (
-                <label key={value} className="flex cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <label key={value}>
                   <input type="checkbox" checked={contactMethods.includes(value)} onChange={() => toggleContactMethod(value)} />
                   {label}
                 </label>
@@ -1129,13 +1117,13 @@ export default function AnunciarForm({
           </p>
         )}
 
-        <div className="flex flex-col-reverse gap-3 border-t border-sand-200 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+        <div className={styles.actions}>
           <button type="button" onClick={() => goToStep(activeStep - 1)} disabled={activeStep === 1} className="rounded-2xl border border-sand-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-sand-50 disabled:cursor-not-allowed disabled:opacity-40">
             Voltar
           </button>
           {activeStep < 5 ? (
-            <button type="button" onClick={goNext} className="rounded-2xl bg-ocean-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-ocean-700">
-              Continuar
+            <button type="button" onClick={goNext} className={styles.next}>
+              Continuar <ArrowRight size={19} aria-hidden="true" />
             </button>
           ) : (
             <button type="button" onClick={publishListing} disabled={isPublishing} className="flex items-center justify-center gap-2 rounded-2xl bg-ocean-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-ocean-700 disabled:cursor-not-allowed disabled:opacity-60">

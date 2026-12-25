@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import AnunciarForm from '@/components/AnunciarForm';
+import styles from './listing.module.css';
 import Link from 'next/link';
 import { resolveCityPrefill } from '@/lib/cityPages';
-import { getFreeListingLimit, getLaunchPromoDeadlineLabel, isLaunchPromoActive } from '@/lib/plans';
+import { PLANS, getFreeListingLimit, getLaunchPromoDeadlineLabel, isLaunchPromoActive } from '@/lib/plans';
 import { isPropertyType } from '@/lib/propertyTypes';
 import { createClient } from '@/lib/supabase/server';
 
@@ -88,33 +89,20 @@ export default async function AnunciarPage({
     isAuthenticated = false;
   }
 
-  const promoActive = isLaunchPromoActive();
   const freeLimit = getFreeListingLimit();
-  const promoDeadline = getLaunchPromoDeadlineLabel();
-  const cityLine = defaultCity
-    ? `Publique seu imóvel em ${defaultCity}, Rio Grande do Norte, com fotos, preço e contato direto.`
-    : 'Publique casas, apartamentos, terrenos e imóveis de temporada em qualquer cidade do Rio Grande do Norte.';
 
   return (
-    <main className="section-padding bg-[#EAF3FF] dark:bg-slate-950 desktop:bg-white">
-      <div className="mx-auto flex max-w-4xl flex-col items-center gap-10">
-        <div className="mx-auto max-w-2xl space-y-6 text-center">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-ocean-600">Anunciar no RN</p>
-            <h1 className="mt-4 text-3xl font-semibold text-slate-900 dark:text-white">
-              {promoActive
-                ? `Anuncie seu imóvel grátis`
-                : 'Anunciar imóvel grátis no Rio Grande do Norte'}
-            </h1>
-            <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
-              {promoActive
-                ? `Publique até ${freeLimit} anúncios grátis na Potilar. Cada anúncio fica ativo por 60 dias.`
-                : `Publique até ${freeLimit} anúncios grátis por 60 dias. ${cityLine}`}
-            </p>
-          </div>
-        </div>
+    <main className={styles.page}>
+      <div>
+        <header className={styles.intro}>
+          <h1>Anunciar imóvel grátis no Rio Grande do Norte</h1>
+          {accountType === 'particular' && (
+            <p>Publique até {freeLimit} anúncios grátis por {PLANS.listing.standardDurationDays} dias.</p>
+          )}
+          <div>Casas, apartamentos, terrenos e imóveis de temporada {defaultCity ? `em ${defaultCity}, RN` : 'em todo o RN'}.</div>
+        </header>
         {isAuthenticated ? (
-          <div className="mx-auto w-full max-w-3xl">
+          <div>
             <AnunciarForm
               referralCode={referralCode}
               defaultName={defaultName}
