@@ -84,7 +84,7 @@ export default function AdvertiserLeadForm() {
 
       <label className="block space-y-1.5">
         <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Mensagem ou dúvida</span>
-        <textarea name="message" rows={5} placeholder="Escreva sua mensagem ou dúvida. Responderemos o mais rápido possível." className="w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
+        <textarea name="message" rows={5} placeholder="Escreva sua mensagem ou dúvida." className="w-full rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
       </label>
 
       <input type="hidden" name="source" value="quero-anunciar" />

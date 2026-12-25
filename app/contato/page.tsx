@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { FileText, Mail } from 'lucide-react';
+import styles from './contact.module.css';
+import { Mail } from 'lucide-react';
 import AdvertiserLeadForm from '@/components/advertiser-leads/AdvertiserLeadForm';
 
 export const metadata: Metadata = {
@@ -13,38 +13,14 @@ export const metadata: Metadata = {
 
 export default function ContatoPage() {
   return (
-    <main className="section-padding">
-      <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
-        <div className="space-y-6">
-          <div>
-            <h1 className="text-3xl font-semibold text-slate-900 dark:text-white">
-              Vamos conversar
-            </h1>
-          </div>
-          <div className="grid gap-3 text-sm text-slate-700 dark:text-slate-200">
-            <Link
-              href="#formulario"
-              className="flex min-h-16 items-center gap-3 rounded-2xl border border-green-200 bg-white px-4 py-3 font-semibold transition hover:border-green-400 dark:border-slate-800 dark:bg-slate-900"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
-                <FileText className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span>Atendimento por formulário</span>
-            </Link>
-            <a
-              href="mailto:contato@potilar.com.br"
-              className="flex min-h-16 items-center gap-3 rounded-2xl border border-ocean-200 bg-white px-4 py-3 font-semibold transition hover:border-ocean-400 dark:border-slate-800 dark:bg-slate-900"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ocean-700 text-white">
-                <Mail className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span>contato@potilar.com.br</span>
-            </a>
-          </div>
-        </div>
-        <div id="formulario">
-          <AdvertiserLeadForm />
-        </div>
+    <main className={styles.contact}>
+      <h1>Vamos conversar</h1>
+      <a className={styles.email} href="mailto:contato@potilar.com.br">
+        <Mail aria-hidden="true" />
+        contato@potilar.com.br
+      </a>
+      <div id="formulario">
+        <AdvertiserLeadForm />
       </div>
     </main>
   );

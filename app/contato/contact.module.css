@@ -1,0 +1,57 @@
+.contact {
+  width: min(840px, 100% - 32px);
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 56px) 0 64px;
+  color: #0b2244;
+  font-family: var(--font-jakarta), sans-serif;
+}
+.contact h1 {
+  font: 800 clamp(30px, 4vw, 42px)/1.2 var(--font-jakarta), sans-serif;
+  letter-spacing: -.04em;
+  color: #082759;
+}
+.email {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 24px;
+  font-size: clamp(17px, 2.2vw, 22px);
+  font-weight: 800;
+  color: #056faa;
+}
+.email:hover {text-decoration: underline}
+.email svg {color: #22b65a; width: 1.4em; height: 1.4em}
+.contact > div {scroll-margin-top: 110px}
+.contact form {
+  background: #f6faff;
+  border: 1px solid #bddff8;
+  border-radius: 18px;
+  box-shadow: none;
+  padding: clamp(14px, 3vw, 24px);
+}
+.contact form > div {column-gap: 26px}
+.contact label {min-width: 0}
+.contact label span {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  text-transform: none;
+  color: inherit;
+}
+.contact label :is(input, select, textarea) {
+  display: block;
+  padding: 10px 14px;
+  border: 1px solid #bbcadd;
+  border-radius: 13px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.contact textarea {height: 110px; min-height: 90px}
+.contact form button {background: #0868a6; font-size: 17px; font-weight: 800; border-radius: 13px}
+.contact form button:hover {background: #075482}
+.contact :focus-visible {outline: 3px solid #249bd6; outline-offset: 2px}
+:global(.dark) .contact, :global(.dark) .contact h1 {color: #f1f7ff}
+:global(.dark) .email {color: #81d1ff}
+:global(.dark) .contact form {background: #0f1c30; border-color: #31475b}
+:global(.dark) .contact label :is(input, select, textarea) {border-color: #52657e}
