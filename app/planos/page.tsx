@@ -1,27 +1,18 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  ArrowRight,
-  BadgeCheck,
-  Building2,
-  CheckCircle2,
-  FileSpreadsheet,
-  LayoutDashboard,
-  RefreshCw,
-  MapPin,
-  MessageCircle,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  TrendingUp
+  ArrowRight, Building2, Check, ChevronDown, House, Layers,
+  PanelsTopLeft, RefreshCw, Star, Sun
 } from 'lucide-react';
-import ProfessionalPlansSection from '@/components/ProfessionalPlansSection';
+import { professionalCards } from '@/components/ProfessionalPlanCards';
+import ProfessionalPlanCheckoutButton from '@/components/ProfessionalPlanCheckoutButton';
 import { PLANS, formatPlanPrice, getFreeListingLimit } from '@/lib/plans';
 import { getFreeActiveLimit } from '@/lib/listingCapacity';
+import styles from './plans.module.css';
 
 export const metadata: Metadata = {
-  title: 'Planos para Corretores e Imobiliárias | Potilar',
-  description: 'Comece grátis na Potilar. Corretores e imobiliárias anunciam no Rio Grande do Norte e só pagam quando precisam de mais capacidade.',
+  title: 'Planos para Corretores e Imobiliárias | PotiLar',
+  description: 'Comece grátis na PotiLar. Corretores e imobiliárias anunciam no Rio Grande do Norte e só pagam quando precisam de mais capacidade.',
   alternates: {
     canonical: '/planos'
   }
@@ -29,26 +20,15 @@ export const metadata: Metadata = {
 
 const contactHref = '/contato';
 
-const benefits = [
-  { title: 'Contato direto', text: 'Interessados falam com você pelo canal escolhido no anúncio.', Icon: MessageCircle },
-  { title: 'Sem comissão', text: 'A Potilar divulga. A negociação continua entre anunciante e interessado.', Icon: CheckCircle2 },
-  { title: 'Página própria', text: 'Corretores e imobiliárias podem reunir seus imóveis em uma vitrine local.', Icon: Building2 },
-  { title: 'Marca da imobiliária', text: 'Plano profissional com identidade, logo e presença mais forte.', Icon: BadgeCheck },
-  { title: 'Foco no RN', text: 'Busca, cidades e conteúdo pensados para o Rio Grande do Norte.', Icon: MapPin },
-  { title: 'Gestão centralizada', text: 'Anúncios, contatos e mensagens organizados na sua conta Potilar.', Icon: LayoutDashboard }
-];
-
 const particularPlans = [
   {
     name: `Até ${getFreeListingLimit()} anúncios grátis`,
     price: 'R$ 0',
-    description: 'Para casas, apartamentos e terrenos de compra ou aluguel.',
     details: `Cada anúncio grátis fica ativo por ${PLANS.listing.standardDurationDays} dias.`
   },
   {
     name: 'Anúncio comum adicional',
     price: formatPlanPrice(PLANS.listing.additionalPrice),
-    description: 'Quando o particular já usou o limite grátis.',
     details: `${PLANS.listing.additionalDurationDays} dias para compra ou aluguel.`
   }
 ];
@@ -72,7 +52,7 @@ const comparison = [
     String(PLANS.professional.imobiliaria.aiCredits),
     String(PLANS.professional.plus.aiCredits)
   ],
-  ['Página profissional', '✔', '✔', '⭐ Em destaque'],
+  ['Página profissional', 'Incluída', 'Incluída', 'Em destaque'],
   ['Destaques incluídos', '—', '—', '3/mês'],
   ['Suporte', 'Padrão', 'Padrão', 'Prioritário']
 ];
@@ -95,25 +75,22 @@ const extras = [
   },
   {
     title: PLANS.highlights['7_days'].label,
-    text: 'Mais visibilidade por uma semana.',
     price: formatPlanPrice(PLANS.highlights['7_days'].price)
   },
   {
     title: PLANS.highlights['15_days'].label,
-    text: 'Boa visibilidade por duas semanas.',
     price: formatPlanPrice(PLANS.highlights['15_days'].price)
   },
   {
     title: PLANS.highlights['30_days'].label,
-    text: 'Presença reforçada durante o mês.',
     price: formatPlanPrice(PLANS.highlights['30_days'].price)
   }
 ];
 
 const faqs = [
   [
-    'Preciso pagar comissão para a Potilar?',
-    'Não. A Potilar funciona como plataforma de divulgação. A conversa e a negociação acontecem diretamente com você.'
+    'Preciso pagar comissão para a PotiLar?',
+    'Não. A PotiLar funciona como plataforma de divulgação. A conversa e a negociação acontecem diretamente com você.'
   ],
   [
     'Preciso pagar para criar conta de Corretor ou Imobiliária?',
@@ -129,243 +106,179 @@ const faqs = [
   ]
 ];
 
+const providers = ['Kenlo', 'Loft CRM', 'Vista', 'Jetimob', 'Imobzi', 'Tecimob', 'ImobiBrasil'];
+
+function Pricing() {
+  const icons = [House, Building2, Layers];
+  return (
+    <section id="planos" aria-labelledby="plan-heading">
+      <div className={styles.row}>
+        <h2 id="plan-heading">Planos profissionais</h2>
+        <Link href="#comparar" className={styles.link}>Comparar recursos <ChevronDown size={16} /></Link>
+      </div>
+      <div className={styles.cards}>
+        {professionalCards.map(({ id, range, benefits }, index) => {
+          const plan = PLANS.professional[id];
+          const Icon = icons[index];
+          const name = 'Profissional ' + plan.listingLimit;
+          const recommended = id === 'imobiliaria';
+          return (
+            <article key={id} className={recommended ? styles.recommended : undefined}>
+              <div className={styles.cardHead}>
+                <Icon size={24} aria-hidden="true" />
+                {recommended && <span>Recomendado</span>}
+              </div>
+              <h3>{name}</h3>
+              <p>Para carteiras de {range} imóveis</p>
+              <div className={styles.price}><strong>{formatPlanPrice(plan.price)}</strong> /mês</div>
+              <ul>
+                {[`${plan.listingLimit} vagas incluídas`, `${plan.aiCredits} créditos de IA por mês`, 'Kit de divulgação profissional', ...benefits].map(text => (
+                  <li key={text}><Check size={17} aria-hidden="true" />{text}</li>
+                ))}
+              </ul>
+              <ProfessionalPlanCheckoutButton planId={id} fallbackHref={contactHref} className={styles.subscribe} showRepeatIcon={false} showArrow={false}>
+                {'Assinar ' + name}
+              </ProfessionalPlanCheckoutButton>
+            </article>
+          );
+        })}
+      </div>
+      <p className={styles.terms}>Vaga adicional por {formatPlanPrice(PLANS.listing.avulsoPrice)} por {PLANS.listing.avulsoDurationDays} dias. Sem fidelidade. Cancele quando quiser.</p>
+      <article id="grandes-carteiras" className={styles.enterprise}>
+        <svg className={styles.skyline} aria-hidden="true" viewBox="0 0 360 230" fill="none" stroke="white" strokeWidth="1.2">
+          {[[18, 123, 48], [94, 54, 68], [196, 16, 66], [284, 104, 45]].map(([x, y, w]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <path d={`M0 230V12L${w} 0l20 12v218M${w} 0v230`} />
+              {Array.from({ length: Math.floor((222 - y) / 15) }, (_, i) => (
+                <path key={i} d={`M0 ${22 + i * 15}l${w} ${-10 + i * 0.9}l20 ${10 - i * 0.9}`} />
+              ))}
+              <path d={`M${w * .25} 9v222M${w * .63} 5v225`} />
+            </g>
+          ))}
+        </svg>
+        <div>
+          <p className={styles.label}>A partir de 81 imóveis</p>
+          <h3>Plano personalizado para grandes carteiras</h3>
+          <p>Defina com nossa equipe o número de vagas e as opções de divulgação para sua imobiliária.</p>
+        </div>
+        <div className={styles.offer}>
+          <strong>Sob consulta</strong>
+          <Link className={styles.action} href={contactHref}>Solicitar proposta <ArrowRight size={17} /></Link>
+        </div>
+      </article>
+    </section>
+  );
+}
+
+function Integration() {
+  return (
+    <section id="integracao-crm" className={styles.crm} aria-labelledby="crm-heading">
+      <div>
+        <p className={styles.label}>Integração com seu CRM imobiliário</p>
+        <h2 id="crm-heading">Publique sem recadastrar cada imóvel</h2>
+        <p>Importe sua carteira por planilha ou sincronize preços, fotos e disponibilidade com um XML compatível.</p>
+        <Link href="/contato#formulario" className={styles.action}>Consultar integração <ArrowRight size={17} /></Link>
+      </div>
+      <div>
+        <ol className={styles.flow}>
+          <li><span><PanelsTopLeft /></span>Seu CRM</li>
+          <li><span><RefreshCw /></span>Integração XML</li>
+          <li><span><House /></span>PotiLar</li>
+        </ol>
+        <ul className={styles.providers}>
+          {providers.map(name => <li key={name}>{name}</li>)}
+        </ul>
+        <p className={styles.note}>A compatibilidade com esses e outros sistemas depende da análise do formato de exportação.</p>
+      </div>
+    </section>
+  );
+}
+
 export default function PlanosPage() {
   return (
-    <main className="section-padding">
-      <div className="mx-auto max-w-7xl space-y-20">
-        <section>
-          <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-ocean-600">Planos para profissionais</p>
-            <h1 className="mt-5 max-w-3xl text-5xl font-semibold leading-tight text-slate-950 dark:text-white md:text-6xl">
-              Comece grátis. Pague só quando precisar de mais capacidade.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-              Corretores e imobiliárias do Rio Grande do Norte publicam com marca própria e contato direto. A cota grátis
-              faz parte do produto. O plano mensal entra quando a carteira cresce.
-            </p>
+    <main className={styles.page}>
+      <header className={styles.hero}>
+        <p className={styles.label}>Corretores e imobiliárias</p>
+        <h1>Planos para anunciar <span>no RN</span></h1>
+        <p>Comece com até {getFreeActiveLimit('corretor')} imóveis ativos grátis. Negocie diretamente com os interessados, sem comissão para a PotiLar.</p>
+        <div className={styles.actions}>
+          <Link className={styles.action} href="/login?mode=signup">Começar grátis <ArrowRight size={17} /></Link>
+          <Link className={styles.link} href="#grandes-carteiras">Tenho mais de 80 imóveis <ArrowRight size={16} /></Link>
+        </div>
+        <nav className={styles.nav} aria-label="Nesta página">
+          <Link href="#planos">Ver planos</Link>
+          <Link href="#integracao-crm">Integração com CRM</Link>
+          <Link href="#particular">Sou particular</Link>
+          <Link href="#extras">Destaques e temporada</Link>
+        </nav>
+      </header>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="#planos"
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-ocean-700 px-6 py-4 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-ocean-800 hover:shadow-lg"
-              >
-                Ver planos
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href={contactHref}
-                className="inline-flex items-center justify-center rounded-2xl border border-sand-300 bg-white px-6 py-4 text-sm font-semibold text-ocean-800 transition hover:-translate-y-0.5 hover:border-ocean-300 hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
-              >
-                Falar com a Potilar
-              </Link>
-            </div>
+      <Pricing />
+      <Integration />
 
-            <div className="mt-8 grid gap-3 text-sm text-slate-600 sm:grid-cols-3 dark:text-slate-300">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-ocean-700" />
-                Sem comissão
-              </div>
-              <div className="flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-ocean-700" />
-                100% focado no RN
-              </div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-ocean-700" />
-                Destaques opcionais
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Por que anunciar na Potilar?</p>
-            <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">
-              Um portal local para transformar anúncios em conversas reais.
-            </h2>
-          </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {benefits.map(({ title, text, Icon }) => (
-              <article key={title} className="rounded-3xl border border-sand-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-ocean-50 text-ocean-700">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-5 text-lg font-semibold text-slate-950 dark:text-white">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{text}</p>
-              </article>
+      <section id="comparar" aria-label="Comparação de planos">
+        <h2>Compare os planos profissionais</h2>
+        <table className={styles.table}>
+          <thead><tr>
+            <th scope="col">Recurso</th>
+            {professionalCards.map(({ id }) => (
+              <th key={id} scope="col"><span>Profissional </span>{PLANS.professional[id].listingLimit}</th>
             ))}
-          </div>
-        </section>
-
-        <section id="particular" className="rounded-[2rem] border border-sand-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Particular</p>
-              <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">
-                Preços para anunciar seu próprio imóvel.
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Estes valores são para anúncios comuns de compra ou aluguel. Temporada, renovações e destaques ficam na seção separada abaixo.
-              </p>
-            </div>
-            <Link href="/anunciar" className="inline-flex items-center gap-2 rounded-2xl bg-ocean-700 px-5 py-3 text-sm font-semibold text-white">
-              Anunciar imóvel
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
-            {particularPlans.map((plan) => (
-              <article key={plan.name} className="rounded-3xl border border-sand-200 bg-sand-50 p-5 dark:border-slate-800 dark:bg-slate-950">
-                <p className="text-3xl font-semibold text-ocean-800">{plan.price}</p>
-                <h3 className="mt-5 text-lg font-semibold text-slate-950 dark:text-white">{plan.name}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{plan.description}</p>
-                <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
-                  {plan.details}
-                </p>
-              </article>
+          </tr></thead>
+          <tbody>
+            {comparison.map(([resource, ...values]) => (
+              <tr key={resource}>
+                <th scope="row">{resource}</th>
+                {values.map((value, i) => <td key={i}>{value}</td>)}
+              </tr>
             ))}
-          </div>
-        </section>
+          </tbody>
+        </table>
+      </section>
 
-        <section
-          id="integracao-crm"
-          aria-labelledby="crm-heading"
-          className="grid scroll-mt-24 items-center gap-8 rounded-[2rem] border border-ocean-100 bg-ocean-50 p-6 dark:border-slate-700 dark:bg-slate-900 sm:p-9 lg:grid-cols-[1.15fr_1fr] lg:gap-12 lg:p-12"
-        >
-          <div>
-            <h2 id="crm-heading" className="text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">
-              Integração com seu CRM imobiliário
-            </h2>
-            <p className="mt-4 max-w-xl leading-7 text-slate-700 dark:text-slate-200">
-              Anuncie na PotiLar sem cadastrar cada imóvel novamente. Continue gerenciando sua carteira no sistema que sua equipe já usa.
-            </p>
-            <ul className="mt-6 space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
-              <li className="flex items-start gap-3">
-                <FileSpreadsheet aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-ocean-700 dark:text-ocean-300" />
-                Importe vários imóveis de uma só vez por planilha ou XML.
-              </li>
-              <li className="flex items-start gap-3">
-                <RefreshCw aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-ocean-700 dark:text-ocean-300" />
-                Com um XML compatível, sincronize preços, fotos e disponibilidade automaticamente.
-              </li>
-            </ul>
+      <section className={styles.split} id="particular">
+        <div>
+          <p className={styles.label}>Particulares</p>
+          <h2>Anuncie seu próprio imóvel</h2>
+          <p>Para venda ou aluguel de casas, apartamentos e terrenos.</p>
+          <Link href="/anunciar" className={styles.link}>Anunciar imóvel <ArrowRight size={17} /></Link>
+        </div>
+        <dl>{particularPlans.map(plan => (
+          <div className={styles.item} key={plan.name}>
+            <dt>{plan.name}<small>{plan.details}</small></dt><dd>{plan.price}</dd>
           </div>
-          <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-slate-950 sm:p-7">
-            <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Qual sistema você usa?</h3>
-            <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Se você usa Kenlo, Loft CRM, Vista, Jetimob, Imobzi, Tecimob, ImobiBrasil ou outro sistema, informe o nome do CRM e o número de imóveis da sua carteira.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Nossa equipe avalia o formato de exportação e confirma as opções de integração antes da contratação.
-            </p>
-            <Link href="/contato#formulario" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ocean-700 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-ocean-800 focus-visible:outline-offset-4 sm:w-auto">
-              Consultar integração com meu CRM
-              <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-            </Link>
-          </div>
-        </section>
+        ))}</dl>
+      </section>
 
-        <ProfessionalPlansSection id="planos" />
-
-        <section className="rounded-[2rem] border border-sand-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Comparação</p>
-              <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">Veja o que muda em cada plano.</h2>
-            </div>
-          </div>
-          <div className="mt-7 overflow-x-auto">
-            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left text-sm">
-              <thead>
-                <tr className="text-slate-500">
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Recurso</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.corretor.listingLimit}</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.imobiliaria.listingLimit}</th>
-                  <th className="border-b border-sand-200 px-4 py-3 font-semibold">Profissional {PLANS.professional.plus.listingLimit}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.map(([resource, corretor, imobiliaria, plus]) => (
-                  <tr key={resource}>
-                    <td className="border-b border-sand-100 px-4 py-4 font-semibold text-slate-950 dark:border-slate-800 dark:text-white">
-                      {resource}
-                    </td>
-                    <td className="border-b border-sand-100 px-4 py-4 text-slate-600 dark:border-slate-800 dark:text-slate-300">{corretor}</td>
-                    <td className="border-b border-sand-100 px-4 py-4 text-slate-600 dark:border-slate-800 dark:text-slate-300">{imobiliaria}</td>
-                    <td className="border-b border-sand-100 px-4 py-4 text-slate-600 dark:border-slate-800 dark:text-slate-300">{plus}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section>
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Destaques e temporada</p>
-            <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">
-              Impulsos opcionais quando um imóvel precisa de mais atenção.
-            </h2>
-          </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {extras.map((extra) => (
-              <article key={extra.title} className="rounded-3xl border border-sand-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-start justify-between gap-3">
-                  <Star className="h-5 w-5 shrink-0 text-sun-500" />
-                  <p className="text-lg font-semibold text-ocean-800">{extra.price}</p>
+      <section id="extras">
+        <h2>Destaques e temporada</h2>
+        <div className={styles.columns}>
+          {['Destaques opcionais', 'Aluguel por temporada'].map((title, i) => (
+            <div key={title}>
+              <h3>{i ? <Sun size={20} /> : <Star size={20} />}{title}</h3>
+              <dl>{(i ? extras.slice(0, 3) : extras.slice(3)).map(extra => (
+                <div className={styles.item} key={extra.title}>
+                  <dt>{extra.title}{i === 1 && <small>{extra.text}</small>}</dt>
+                  <dd>{extra.price}</dd>
                 </div>
-                <h3 className="mt-5 text-base font-semibold text-slate-950 dark:text-white">{extra.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{extra.text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-5xl">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-ocean-600">Perguntas frequentes</p>
-            <h2 className="mt-4 text-3xl font-semibold text-slate-950 dark:text-white">Antes de escolher seu plano.</h2>
-          </div>
-          <div className="mt-8 divide-y divide-sand-200 rounded-3xl border border-sand-200 bg-white text-left shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-            {faqs.map(([question, answer]) => (
-              <article key={question} className="p-6">
-                <h3 className="text-lg font-semibold text-slate-950 dark:text-white">{question}</h3>
-                <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{answer}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-[2rem] bg-ocean-800 p-8 text-white shadow-soft md:p-10">
-          <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
-            <div>
-              <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em] text-ocean-100">
-                <TrendingUp className="h-4 w-4" />
-                Potilar profissionais
-              </p>
-              <h2 className="mt-4 max-w-2xl text-3xl font-semibold">Leve sua carteira de imóveis para um portal feito para o RN.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-ocean-50">
-                Crie a conta grátis e publique. O plano mensal fica para quando você precisar de mais imóveis ativos.
-              </p>
+              ))}</dl>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="#planos"
-                className="inline-flex items-center justify-center rounded-2xl bg-white px-6 py-4 text-sm font-semibold text-ocean-800 transition hover:-translate-y-0.5 hover:shadow-lg"
-              >
-                Ver planos
-              </Link>
-              <Link
-                href={contactHref}
-                className="inline-flex items-center justify-center rounded-2xl border border-white/40 px-6 py-4 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/10"
-              >
-                Falar com a Potilar
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.split}>
+        <div>
+          <h2>Perguntas frequentes</h2>
+          <Link href={contactHref} className={styles.link}>Falar com a PotiLar <ArrowRight size={17} /></Link>
+        </div>
+        <div>{faqs.map(([question, answer]) => (
+          <details key={question}>
+            <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary>
+            <p>{answer}</p>
+          </details>
+        ))}</div>
+      </section>
     </main>
   );
 }

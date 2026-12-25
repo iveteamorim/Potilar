@@ -3,7 +3,7 @@ import { ArrowRight, Check, Layers } from 'lucide-react';
 import ProfessionalPlanCheckoutButton from '@/components/ProfessionalPlanCheckoutButton';
 import { PLANS, formatPlanPrice } from '@/lib/plans';
 
-const cards = [
+export const professionalCards = [
   { id: 'corretor', range: '1 a 25', benefits: ['Perfil profissional', 'Contato direto e estatísticas'] },
   { id: 'imobiliaria', range: '26 a 48', benefits: ['Página com a sua marca', 'Gestão centralizada'] },
   { id: 'plus', range: '49 a 80', benefits: ['Página em destaque', '3 destaques por mês', 'Suporte prioritário'] }
@@ -13,7 +13,7 @@ export default function ProfessionalPlanCards({ contactHref }: { contactHref: st
   return (
     <div className="space-y-5 text-slate-950 dark:text-white">
       <div className="grid gap-5 lg:grid-cols-3">
-        {cards.map(({ id, range, benefits }) => {
+        {professionalCards.map(({ id, range, benefits }) => {
           const plan = PLANS.professional[id];
           const recommended = id === 'imobiliaria';
           const buttonClass = `w-full rounded-xl px-3 py-3 text-center text-sm font-bold text-white transition disabled:opacity-60 ${recommended ? 'bg-green-700 hover:bg-green-800' : 'bg-ocean-700 hover:bg-ocean-800'}`;
