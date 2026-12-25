@@ -79,7 +79,7 @@
 .crm > div {max-width:760px; margin:auto}
 .split,.columns {display:grid; grid-template-columns: 1fr 1.2fr; align-items:center; gap:clamp(38px,6vw,96px)}
 .split h2 + p {margin-top:14px}
-.crm .action,.split .link {margin-top:22px}
+.split .link {margin-top:22px}
 .flow {display:grid; grid-template-columns:1fr 1fr 1fr; position:relative; isolation:isolate}
 .flow li {position:relative; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; font-size:14px; font-weight:750}
 .flow span {background:var(--wash); color:var(--blue); display:grid; place-items:center; height:66px; width:66px; border-radius:50%}
@@ -90,14 +90,23 @@
 .providers {display:flex; flex-wrap:wrap; justify-content:center; gap:9px 16px; margin:26px auto 14px; font-size:15px; font-weight:750; letter-spacing:-.025em}
 .providers li {border-bottom:2px solid var(--line); padding:3px 1px}
 .crm .note {font-size:13px; text-align:center; max-width:470px; margin:auto}
-.table {table-layout:fixed; width:100%; margin-top:28px; font-size:14px; text-align:center; font-variant-numeric:tabular-nums}
-.table :is(th,td) {border-bottom:1px solid var(--line); padding:15px 6px; overflow-wrap:anywhere}
-.table tr>:first-child {text-align:left; width:30%}
-.table thead {background:var(--wash); color:var(--blue)}
-.table tr>:nth-child(3) {color:var(--green); font-weight:700}
-.table tbody td {color:var(--body)}
-.columns {grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:30px; align-items:start}
-.columns h3 {justify-content:start; font-size:18px; gap:9px; color:var(--blue); margin-bottom:8px}
+.accent::after {content:""; display:block; width:50px; height:4px; background:#28a34a; border-radius:4px; margin-top:12px}
+.table {table-layout:fixed; border-collapse:separate; border-spacing:0; overflow:hidden; border:1px solid var(--line); border-radius:10px; width:100%; margin-top:20px; font-size:15px; text-align:center; font-variant-numeric:tabular-nums}
+.table :is(th,td) {padding:12px 6px; overflow-wrap:anywhere; vertical-align:middle}
+.table tr>:first-child {text-align:left; width:28%; padding-left:2%}
+.table tr>*+* {border-left:1px solid var(--line)}
+.table thead,.table tbody tr:nth-child(even) {background:color-mix(in srgb,currentColor 6%,transparent)}
+.table thead th:not(:first-child) {background:#087d98; color:white; text-align:center}
+.table thead th:last-child {background:#18843b}
+.badge {display:inline-block; border-radius:9px; color:#08612b; background:#cff3d5; padding:3px 9px; font-size:.9em; font-weight:750}
+.page section.extras {border:0; padding:0; margin-top:44px}
+.columns {grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:20px; gap:16px; align-items:stretch}
+.columns>div {border:1px solid var(--line); padding:clamp(12px,1.8vw,22px); border-radius:12px}
+.columns h3 {justify-content:start; font-size:18px; gap:10px; margin-bottom:16px}
+.columns svg {color:var(--blue)}
+.columns>div:nth-child(2) svg,.columns dd {color:var(--green)}
+.columns dl div {display:flex; gap:5px; background:color-mix(in srgb,currentColor 5%,transparent); border-radius:6px; padding:8px 10px; margin-top:5px; font-size:14px; font-weight:600}
+.columns dd {font-weight:800}
 .item {padding-block:16px; border-bottom:1px solid var(--line); font-weight:650}
 .item dd {white-space:nowrap; font-weight:750; font-variant-numeric:tabular-nums}
 .item small {display:block; font-size:13px; font-weight:450; color:var(--body); margin-top:3px}
@@ -116,10 +125,15 @@
   .cards :is(li,p) {font-size:13px}
   .enterprise {padding:30px}
 }
+@media(max-width:700px) {
+  .columns {grid-template-columns:1fr; gap:12px}
+  .columns dl div {justify-content:space-between}
+  .badge {padding:3px}
+}
 @media(max-width:760px) {
   .page {padding:0 18px 62px}
   .page section + section {margin-top:42px; padding-top:40px}
-  .cards,.split,.columns {grid-template-columns:1fr; gap:24px}
+  .cards,.split {grid-template-columns:1fr; gap:24px}
   .cards {margin-top:20px; gap:16px}
   .cards article {padding:22px}
   .cards h3 {font-size:22px}

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ArrowRight, Building2, Check, ChevronDown, House, Layers,
-  PanelsTopLeft, RefreshCw, Star, Sun
+  PanelsTopLeft, RefreshCw, Star, Calendar
 } from 'lucide-react';
 import { professionalCards } from '@/components/ProfessionalPlanCards';
 import ProfessionalPlanCheckoutButton from '@/components/ProfessionalPlanCheckoutButton';
@@ -52,39 +52,20 @@ const comparison = [
     String(PLANS.professional.imobiliaria.aiCredits),
     String(PLANS.professional.plus.aiCredits)
   ],
-  ['Página profissional', 'Incluída', 'Incluída', 'Em destaque'],
+  ['Página profissional', 'Sim', 'Sim', 'Em destaque'],
   ['Destaques incluídos', '—', '—', '3/mês'],
   ['Suporte', 'Padrão', 'Padrão', 'Prioritário']
 ];
 
 const extras = [
-  {
-    title: `Temporada ${PLANS.listing.seasonalDurationDays} dias`,
-    text: 'Anúncio para aluguel por temporada.',
-    price: formatPlanPrice(PLANS.listing.seasonalPrice)
-  },
-  {
-    title: `Renovação ${PLANS.listing.seasonalRenewal30DurationDays} dias`,
-    text: 'Renove apenas pelo período que precisa.',
-    price: formatPlanPrice(PLANS.listing.seasonalRenewal30Price)
-  },
-  {
-    title: `Renovação ${PLANS.listing.seasonalRenewal60DurationDays} dias`,
-    text: 'Mais tempo por R$ 5 a mais que a renovação curta.',
-    price: formatPlanPrice(PLANS.listing.seasonalRenewal60Price)
-  },
-  {
-    title: PLANS.highlights['7_days'].label,
-    price: formatPlanPrice(PLANS.highlights['7_days'].price)
-  },
-  {
-    title: PLANS.highlights['15_days'].label,
-    price: formatPlanPrice(PLANS.highlights['15_days'].price)
-  },
-  {
-    title: PLANS.highlights['30_days'].label,
-    price: formatPlanPrice(PLANS.highlights['30_days'].price)
-  }
+  { title: 'Temporada', icon: Calendar, options: [
+    { days: PLANS.listing.seasonalDurationDays, price: PLANS.listing.seasonalPrice }
+  ] },
+  { title: 'Renovações', icon: RefreshCw, options: [
+    { days: PLANS.listing.seasonalRenewal30DurationDays, price: PLANS.listing.seasonalRenewal30Price },
+    { days: PLANS.listing.seasonalRenewal60DurationDays, price: PLANS.listing.seasonalRenewal60Price }
+  ] },
+  { title: 'Destaques', icon: Star, options: Object.values(PLANS.highlights) }
 ];
 
 const faqs = [
@@ -179,7 +160,6 @@ function Integration() {
           <li><span><RefreshCw /></span>Integração XML</li>
           <li><span><House /></span>PotiLar</li>
         </ol>
-        <Link href="/contato#formulario" className={styles.action}>Consultar integração <ArrowRight size={17} /></Link>
         <ul className={styles.providers}>
           {providers.map(name => <li key={name}>{name}</li>)}
         </ul>
@@ -209,7 +189,7 @@ export default function PlanosPage() {
       <Integration />
 
       <section id="comparar" aria-label="Comparação de planos">
-        <h2>Compare os planos profissionais</h2>
+        <h2 className={styles.accent}>Compare os planos</h2>
         <table className={styles.table}>
           <thead><tr>
             <th scope="col">Recurso</th>
@@ -221,11 +201,28 @@ export default function PlanosPage() {
             {comparison.map(([resource, ...values]) => (
               <tr key={resource}>
                 <th scope="row">{resource}</th>
-                {values.map((value, i) => <td key={i}>{value}</td>)}
+                {values.map((value, i) => <td key={i}>{value === 'Em destaque' ? <span className={styles.badge}>{value}</span> : value}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section id="extras" className={styles.extras}>
+        <h2 className={styles.accent}>Destaques, renovações e temporada</h2>
+        <div className={styles.columns}>
+          {extras.map(({ title, icon: Icon, options }) => (
+            <div key={title}>
+              <h3><Icon size={22} />{title}</h3>
+              <dl>{options.map(({ days, price }) => (
+                <div key={days}>
+                  <dt>{days} dias —</dt>
+                  <dd>{formatPlanPrice(price)}</dd>
+                </div>
+              ))}</dl>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className={styles.split} id="particular">
@@ -240,23 +237,6 @@ export default function PlanosPage() {
             <dt>{plan.name}<small>{plan.details}</small></dt><dd>{plan.price}</dd>
           </div>
         ))}</dl>
-      </section>
-
-      <section id="extras">
-        <h2>Destaques e temporada</h2>
-        <div className={styles.columns}>
-          {['Destaques opcionais', 'Aluguel por temporada'].map((title, i) => (
-            <div key={title}>
-              <h3>{i ? <Sun size={20} /> : <Star size={20} />}{title}</h3>
-              <dl>{(i ? extras.slice(0, 3) : extras.slice(3)).map(extra => (
-                <div className={styles.item} key={extra.title}>
-                  <dt>{extra.title}{i === 1 && <small>{extra.text}</small>}</dt>
-                  <dd>{extra.price}</dd>
-                </div>
-              ))}</dl>
-            </div>
-          ))}
-        </div>
       </section>
 
       <section className={styles.split}>
