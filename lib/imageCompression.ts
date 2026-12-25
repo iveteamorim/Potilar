@@ -1,5 +1,5 @@
 export async function compressImage(file: File, maxSize = 1600, quality = 0.78) {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 900_000) {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 200_000) {
     return file;
   }
 
@@ -12,17 +12,17 @@ export async function compressImage(file: File, maxSize = 1600, quality = 0.78) 
   canvas.height = height;
 
   const context = canvas.getContext('2d');
-  if (!context) return file;
+  if (!context) { bitmap.close(); return file; }
 
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
   const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, 'image/jpeg', quality);
+    canvas.toBlob(resolve, 'image/webp', quality);
   });
 
-  if (!blob || blob.size >= file.size) return file;
+  if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
 
   const name = file.name.replace(/\.[^.]+$/, '') || 'foto';
-  return new File([blob], `${name}.jpg`, { type: 'image/jpeg' });
+  return new File([blob], `${name}.webp`, { type: blob.type });
 }

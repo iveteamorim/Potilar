@@ -1,5 +1,6 @@
 'use server';
 
+import { FREE_PHOTO_LIMIT, photoLimitFor, validGallery } from '@/lib/photoLimits';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { canRequestPrice } from '@/lib/listingPrice';
@@ -39,6 +40,8 @@ export type SaveListingEditorPayload = {
 };
 
 type ListingLookup = {
+  images: string[];
+  publication_kind: string | null;
   id: string;
   owner_id: string;
   status: string | null;
@@ -91,7 +94,7 @@ function buildListingUpdate(
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const LISTING_LOOKUP_SELECT = 'id,owner_id,status,title,location,slug';
+const LISTING_LOOKUP_SELECT = 'id,owner_id,status,title,location,slug,images,publication_kind';
 
 async function loadListingLookup(
   client: ReturnType<typeof createClient>,
@@ -177,6 +180,14 @@ export async function saveListingEditorChanges(payload: SaveListingEditorPayload
     if (!listing) return { ok: false as const, error: 'Não foi possível verificar o anunciante.' };
     const { data: owner } = await supabase.from('profiles').select('account_type').eq('id', listing.owner_id).maybeSingle();
     if (!canRequestPrice(owner?.account_type)) return { ok: false as const, error: 'Informe um preço positivo.' };
+  }
+
+  if (payload.images.length > FREE_PHOTO_LIMIT) {
+    const { data: owner } = await supabase.from('profiles').select('account_type').eq('id', listing?.owner_id ?? user.id).maybeSingle();
+    const limit = photoLimitFor(owner?.account_type, listing?.publication_kind);
+    if (!validGallery(payload.images, listing?.images ?? [], limit)) {
+      return { ok: false as const, error: `Selecione no máximo ${limit} fotos.` };
+    }
   }
 
   const contactMethods = payload.contactMethods.filter(Boolean);

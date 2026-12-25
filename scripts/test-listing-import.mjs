@@ -3,7 +3,37 @@ import { readFileSync } from 'node:fs';
 ﻿import assert from 'node:assert/strict';
 import { formatPropertyPrice, formatMapMarkerPrice } from '../lib/pricing.ts';
 import { parseSpreadsheet } from '../lib/listingSpreadsheet.ts';
+import { photoLimitFor, validGallery } from '../lib/photoLimits.ts';
+import { listingPlace } from '../lib/listingPlace.ts';
+import { getCleanPropertyTitle } from '../lib/displayTitle.ts';
+import { formatListingDateLabel } from '../lib/dateLabels.ts';
 import config from '../next.config.js';
+assert.deepEqual(listingPlace('Natal', 'Praia de Barreta, Nísia Floresta/Rn.'), { location: 'Nísia Floresta', neighborhood: 'Praia de Barreta' });
+assert.equal(listingPlace('Natal', 'Ponta Negra').location, 'Natal');
+for (const [title, neighborhood, location] of [
+  ['Casa com 2 quartos - Nova Mossoró', 'Nova Mossoró', 'Mossoró'],
+  ['Apartamento - Cond. Corais de Ponta Negra', 'Ponta Negra', 'Natal']
+]) assert.equal(getCleanPropertyTitle({title, neighborhood, location}), title);
+assert.equal(formatListingDateLabel('2026-12-24T23:30:00Z', null, new Date('2026-12-25T02:30:00Z')), 'Atualizado hoje');
+
+for (const account of ['corretor', 'imobiliaria']) {
+  assert.equal(photoLimitFor(account, 'free'), 10);
+  assert.equal(photoLimitFor(account, null), 10);
+  for (const kind of ['plan', 'avulso']) assert.equal(photoLimitFor(account, kind), 15);
+}
+assert.equal(photoLimitFor('particular', 'free'), 10);
+assert.equal(photoLimitFor('particular', 'avulso'), 10);
+const gallery = Array.from({ length: 16 }, (_, i) => String(i));
+for (const limit of [10, 15]) {
+  assert.ok(validGallery(gallery.slice(0, limit), [], limit));
+  assert.ok(!validGallery(gallery.slice(0, limit + 1), [], limit));
+}
+const legacy = gallery.slice(0, 12);
+assert.ok(validGallery([...legacy].reverse(), legacy, 10));
+assert.ok(validGallery(legacy.slice(1), legacy, 10));
+assert.ok(!validGallery(gallery.slice(1, 13), legacy, 10));
+
+
 
 const header = 'título;tipo;operação;preço;cidade;bairro;quartos;banheiros;vagas;area;descricao;fotos';
 const photo = 'https://imgs1.cdn-imobibrasil.com.br/imagens/imoveis/test.jpg';

@@ -21,11 +21,13 @@ type ImportListingsAction = typeof importListingsFromCsv;
 
 export function SpreadsheetImportForm({
   action,
+  photoLimit,
   canRepair,
   slots,
   disabled = false
 }: {
   action: ImportListingsAction;
+  photoLimit: number;
   canRepair: boolean;
   slots: number;
   disabled?: boolean;
@@ -86,7 +88,7 @@ export function SpreadsheetImportForm({
           <ol className="mt-2 max-h-64 divide-y overflow-auto rounded-xl border px-3">
             {preview.rows.map(({id, listing, errors}) => <li className="py-2" key={id}>
               <strong>{id}. {listing.title}</strong>
-              {errors.length ? <p className="text-red-700">{errors.join(" · ")}</p> : <p>{listing.propertyType} · {listing.transaction === "Compra" ? "Venda" : listing.transaction} · {listing.city} · {listing.price === 0 ? "Sob consulta" : "R$ " + listing.price.toLocaleString("pt-BR")} · {listing.images.length} foto(s) {id > count && "· Fora do limite"}</p>}
+              {errors.length ? <p className="text-red-700">{errors.join(" · ")}</p> : <p>{listing.propertyType} · {listing.transaction === "Compra" ? "Venda" : listing.transaction} · {listing.city} · {listing.price === 0 ? "Sob consulta" : "R$ " + listing.price.toLocaleString("pt-BR")} · {Math.min(new Set(listing.images).size, photoLimit)} foto(s) {new Set(listing.images).size > photoLimit && "(fotos excedentes ignoradas)"} {id > count && "· Fora do limite"}</p>}
             </li>)}
           </ol>
         </div>}

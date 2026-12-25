@@ -1,3 +1,5 @@
+import { FREE_PHOTO_LIMIT } from './photoLimits';
+
 export function parseBrokerPortfolio(raw: string) {
   if (raw.length > 800_000) throw new Error('Arquivo muito grande.');
   const batch = JSON.parse(raw);
@@ -39,9 +41,9 @@ export function parseBrokerPortfolio(raw: string) {
         .flatMap((issue: any) => Array.isArray(issue.warnings) ? issue.warnings.filter((warning: unknown) => typeof warning === 'string') : [])
       : [];
     const photos = row.images.filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url));
-    const images = photos.slice(0, 12);
+    const images = photos.slice(0, FREE_PHOTO_LIMIT);
     if (images.length < row.images.length) {
-      notes.push((row.images.length - images.length) + ' foto(s) ficarão fora por endereço inválido ou pelo limite de 12.');
+      notes.push((row.images.length - images.length) + ' foto(s) ficarão fora por endereço inválido ou pelo limite de ' + FREE_PHOTO_LIMIT + '.');
     }
     const count = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : 0;
     return {

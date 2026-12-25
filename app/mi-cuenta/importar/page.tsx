@@ -1,3 +1,4 @@
+import { photoLimitFor } from '@/lib/photoLimits';
 import { ImportTabs } from './ImportTabs';
 import {feedSummary} from '@/lib/crmSync.server';
 import { hasAdminImportAccess, readAdminReturnSession } from '@/lib/adminReturnSession';
@@ -62,7 +63,8 @@ export default async function ImportarPage({
 
   const managingBroker = await hasAdminImportAccess(user.id);
   const unlimited = profile.role === 'admin' || managingBroker;
-  const importableSlots = unlimited ? Infinity : (await getListingCapacitySnapshot(user.id, profile)).importableSlots;
+  const snapshot = await getListingCapacitySnapshot(user.id, profile);
+  const importableSlots = unlimited ? Infinity : snapshot.importableSlots;
   const errorMessage = unlimited && searchParams?.error === 'csv' ? 'Confira as colunas e os dados da planilha.' : getErrorMessage(searchParams?.error, searchParams?.limit, searchParams?.available);
 
   const requestedMethod = searchParams?.source ??
@@ -129,7 +131,7 @@ export default async function ImportarPage({
               </form>
             </div>
           ) : method === 'planilha' ? (
-            <SpreadsheetImportForm canRepair={managingBroker} slots={importableSlots} action={importListingsFromCsv} />
+            <SpreadsheetImportForm photoLimit={photoLimitFor(profile.account_type, snapshot.decision.action === "allow_plan" ? "plan" : "free")} canRepair={managingBroker} slots={importableSlots} action={importListingsFromCsv} />
           ) : (
             <form action={importListingsFromXml} className="space-y-4">
               <div>

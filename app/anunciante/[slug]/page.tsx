@@ -334,7 +334,7 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
                   )}
                 </h1>
                 <p className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-                  {listings.length} imóvel{listings.length === 1 ? '' : 's'} ativo{listings.length === 1 ? '' : 's'}
+                  {listings.length} {listings.length === 1 ? 'imóvel ativo' : 'imóveis ativos'}
                 </p>
                 <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
                   <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -421,8 +421,7 @@ export default async function AnunciantePage({ params, searchParams }: Props) {
         </div>
 
         <h2 className="sr-only">
-          {displayName}: {visibleListings.length} imóvel{visibleListings.length === 1 ? '' : 's'} encontrado
-          {visibleListings.length === 1 ? '' : 's'}
+          {displayName}: {visibleListings.length} {visibleListings.length === 1 ? 'imóvel encontrado' : 'imóveis encontrados'}
         </h2>
 
         <div className="border-b border-sand-200 dark:border-slate-800">

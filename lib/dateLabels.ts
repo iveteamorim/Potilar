@@ -1,5 +1,7 @@
 function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  // Rio Grande do Norte uses UTC-3 throughout the year.
+  const day = 86_400_000;
+  return Math.floor((date.getTime() - 3 * 3_600_000) / day) * day;
 }
 
 export function formatListingDateLabel(createdAt?: string, updatedAt?: string, now = new Date()) {

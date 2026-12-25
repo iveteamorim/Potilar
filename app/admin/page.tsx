@@ -782,7 +782,7 @@ export default async function AdminPage({
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">Foto principal</p>
                       <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
-                        {listing.images.slice(0, 10).map((image: string, index: number) => (
+                        {listing.images.map((image: string, index: number) => (
                           <form key={image} action={setMainImage} className="space-y-2">
                             <input type="hidden" name="id" value={listing.id} />
                             <input type="hidden" name="image_url" value={image} />

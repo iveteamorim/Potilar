@@ -1,3 +1,4 @@
+import { photoLimitFor } from '@/lib/photoLimits';
 import {registerImport} from './courtesyStore.server';
 import {ownerPages} from './ownerPages.server';
 import { publicContactEmail } from '@/lib/publicContactEmail';
@@ -8,6 +9,7 @@ import { createAdminClient } from './supabase/admin';
 import { getListingCapacitySnapshot } from './listingCapacity.server';
 import { slugify } from './slugify';
 import { downloadXml } from './crmDownload';
+import { listingPlace } from './listingPlace';
 import { crmPatch, checkedUrl, crmId, parseCrm } from './crmXml';
 
 import {store,ready,locked} from './importLock.server';
@@ -102,17 +104,20 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
   const source = checkedUrl(url).href;
   const existing = await ownerPages((from, to) => db
     .from('listings')
-    .select('id,owner_id,created_at,slug,title,location,neighborhood,price,images,status,transaction')
+    .select('id,owner_id,created_at,slug,title,location,neighborhood,price,images,status,publication_kind,transaction')
     .eq('owner_id', owner)
     .order('id').range(from, to));
   const byId = new Map(existing.map((row) => [row.id, row]));
-  const importableSlots = asAdmin || profile.role === 'admin' ? Infinity : (await getListingCapacitySnapshot(owner, profile)).importableSlots;
+  const capacity = await getListingCapacitySnapshot(owner, profile);
+  const importableSlots = asAdmin || profile.role === 'admin' ? Infinity : capacity.importableSlots;
+  const kind = capacity.decision.action === 'allow_plan' ? 'plan' : 'free';
   const additions = [];
   let updated = 0,
     paused = 0,
     skipped = 0;
   const changes: Array<() => Promise<void>> = [];
   for (const { code, values, removed } of rows) {
+    Object.assign(values, listingPlace(values.location, values.neighborhood));
     const key = crmId(owner, source, code);
     const id = feed?.links?.[key] || key;
     const current = byId.get(id);
@@ -132,11 +137,13 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
       }
       additions.push({
         ...values,
+
+        images: values.images.slice(0, photoLimitFor(profile.account_type, kind)),
         id,
         owner_id: owner,
         slug: slugify(values.title + '-' + id),
         status: 'pending',
-        publication_kind: 'free',
+        publication_kind: kind,
         payment_status: 'not_required',
         features: [],
         contact_name: profile.company_name || profile.full_name || 'Anunciante',
@@ -147,7 +154,9 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
       });
       continue;
     }
-    const patch = crmPatch(current, removed, values);
+    const limit = photoLimitFor(profile.account_type, current.publication_kind);
+    const images = current.images.length > limit ? current.images : values.images.slice(0, limit);
+    const patch = crmPatch(current, removed, { ...values, images });
     if (!patch) continue;
     changes.push(async () => {
       const saved = await db

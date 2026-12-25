@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { photoLimitFor } from '@/lib/photoLimits';
 import ListingPriceField from '@/components/ListingPriceField';
 import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
 
@@ -203,6 +204,7 @@ export default function AnunciarForm({
   const isLand = isLandPropertyType(propertyType);
   const isCommercial = isCommercialPropertyType(propertyType);
   const showResidentialFields = usesResidentialLayoutFields(propertyType);
+  const photoLimit = photoLimitFor(accountType, isSeasonal ? 'avulso' : capacity?.decision.publicationKind);
   const shouldRequirePaymentNow =
     !isAdmin &&
     (isSeasonal ||
@@ -267,7 +269,7 @@ export default function AnunciarForm({
   function handlePhotos(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? [])
       .filter((file) => file.type.startsWith('image/'))
-      .slice(0, 10 - photos.length)
+      .slice(0, Math.max(0, photoLimit - photos.length))
       .map((file) => ({
         file,
         url: URL.createObjectURL(file)
@@ -609,6 +611,8 @@ export default function AnunciarForm({
             ? 'avulso'
             : 'free';
 
+      const limit = photoLimitFor(accountType, publicationKind);
+      if (photos.length > limit) throw new Error(`Selecione no máximo ${limit} fotos.`);
       if (requiresAvulso && accountType === 'corretor' && !choseCorretorAvulso) {
         setStatus(
           liveCapacity?.hasPlan
@@ -998,7 +1002,7 @@ export default function AnunciarForm({
                 <Camera className="h-10 w-10 text-ocean-600" aria-hidden="true" />
                 <span className="text-lg font-semibold text-slate-900 dark:text-white">Arraste suas fotos aqui</span>
                 <span className="text-sm text-slate-500">ou selecionar fotos</span>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">{photos.length} / 10 fotos</span>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">{photos.length} / {photoLimit} fotos</span>
                 <input type="file" accept="image/*" multiple onChange={handlePhotos} className="sr-only" />
               </label>
               <p className="mt-4 text-xs font-semibold text-ocean-700">Mínimo 6 fotos. A primeira foto será a capa do anúncio.</p>

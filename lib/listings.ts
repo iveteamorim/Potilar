@@ -1,3 +1,4 @@
+import { listingPlace } from './listingPlace';
 import { publicContactEmail } from './publicContactEmail';
 import type { Property } from '@/data/properties';
 import { isActiveFeaturedListing } from './listingLifecycle';
@@ -74,6 +75,7 @@ export function applyAdvertiserFieldsFromListingRow(property: Property, row: Lis
 }
 
 export function listingRowToProperty(row: ListingRow): Property {
+  row = { ...row, ...listingPlace(row.location, row.neighborhood) };
   const slug = row.slug?.trim() || row.id;
   const baseLocation = row.location.split(',')[0] || row.location;
   const formattedLocation = formatPlaceName(baseLocation);

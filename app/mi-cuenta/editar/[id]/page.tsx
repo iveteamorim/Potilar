@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const LISTING_SELECT =
-  'id,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,community,address_extra,description,features,images,video_url,tour_url,condo_included,is_pet_friendly,is_furnished,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
+  'id,publication_kind,title,property_type,transaction,price,price_period,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,community,address_extra,description,features,images,video_url,tour_url,condo_included,is_pet_friendly,is_furnished,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
 const LISTING_SELECT_FALLBACK =
   'id,title,property_type,transaction,price,bedrooms,bathrooms,parking,area_sqm,location,neighborhood,community,address_extra,description,features,images,contact_name,contact_phone,contact_whatsapp,contact_email,contact_methods';
 
@@ -40,6 +40,7 @@ export default async function EditOwnerListingPage({ params }: { params: { id: s
     data = fallback.data
         ? {
           ...fallback.data,
+          publication_kind: null,
           price_period: null,
           video_url: null,
           tour_url: null,

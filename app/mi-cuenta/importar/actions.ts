@@ -1,5 +1,7 @@
 'use server';
 
+import { listingPlace } from '@/lib/listingPlace';
+import { PROFESSIONAL_PHOTO_LIMIT, photoLimitFor } from '@/lib/photoLimits';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import {registerImport} from '@/lib/courtesyStore.server';
 import {ownerPages} from '@/lib/ownerPages.server';
@@ -77,7 +79,7 @@ function getRepeatedTagValues(block: string, names: string[]) {
   }
 
   const urlMatches = block.match(/https?:\/\/[^\s<>"']+\.(?:jpg|jpeg|png|webp)(?:\?[^\s<>"']*)?/gi) ?? [];
-  return Array.from(new Set([...values, ...urlMatches])).slice(0, 10);
+  return Array.from(new Set([...values, ...urlMatches])).slice(0, PROFESSIONAL_PHOTO_LIMIT);
 }
 
 function splitXmlItems(xml: string) {
@@ -202,6 +204,8 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
 
   return withImportLock(user.id, async () => {
     const snapshot = await getListingCapacitySnapshot(user.id, profile);
+    const kind = snapshot.decision.action === 'allow_plan' ? 'plan' : 'free';
+    const photoLimit = photoLimitFor(profile.account_type, kind);
     const managingBroker = await hasAdminImportAccess(user.id);
     const unlimited = profile.role === 'admin' || managingBroker;
     const availableSlots = unlimited ? Infinity : snapshot.importableSlots;
@@ -234,11 +238,15 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
         images[0] || description.trim(),
       ]);
     const known = new Set(
-      existing.map((r) =>
-        signature(r.title, r.location, r.transaction, r.neighborhood, r.images, r.description || ''),
-      ),
+      existing.map((r) => {
+        const place = listingPlace(r.location, r.neighborhood);
+        return signature(r.title, place.location, r.transaction, place.neighborhood ?? null, r.images, r.description || '');
+      }),
     );
-    const fresh = rows.filter((r) => {
+    const fresh = rows.map(row => {
+      const place = listingPlace(row.city, row.neighborhood);
+      return { ...row, city: place.location, neighborhood: place.neighborhood ?? null };
+    }).filter((r) => {
       const key = signature(r.title, r.city, r.transaction, r.neighborhood, r.images, r.description);
       if (known.has(key)) return false;
       known.add(key);
@@ -268,7 +276,7 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
       lng: -35.211,
       description: row.description,
       features: [],
-      images: Array.from(new Set(row.images)).slice(0, 10),
+      images: Array.from(new Set(row.images)).slice(0, photoLimit),
       contact_name: contactName,
       contact_phone: profile.phone ?? null,
       contact_whatsapp: profile.phone ?? null,
@@ -276,7 +284,7 @@ async function insertImportedRows(rows: ImportRow[], source: 'csv' | 'xml') {
       contact_methods: profile.phone ? ['whatsapp'] : email ? ['email'] : [],
       status: 'pending',
       payment_status: 'not_required',
-      publication_kind: 'free',
+      publication_kind: kind,
     }));
 
     // The broker's database session still enforces the plan during admin access.

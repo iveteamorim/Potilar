@@ -3,7 +3,7 @@
 import { whatsappHrefFor } from '@/lib/contactPhone';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Bath, BedDouble, Building2, Camera, Car, CheckCircle2, ChevronLeft, ChevronRight, Flag, Mail, MapPin, MessageCircle, Phone, Ruler, Share2 } from 'lucide-react';
 import type { Property } from '@/data/properties';
 import { formatListingDateLabel } from '@/lib/dateLabels';
@@ -157,7 +157,9 @@ export default function PropertyCard({
     ? 'rounded-full bg-violet-600 px-2.5 py-0.5 text-[11px] font-semibold text-white'
     : 'rounded-full bg-sun-500 px-2.5 py-0.5 text-[11px] font-semibold text-white';
   const featuredLabel = isSuperFeatured ? 'Super destaque' : 'Destaque';
-  const dateLabel = formatListingDateLabel(property.createdAt, property.updatedAt);
+  const [now, setNow] = useState<Date>();
+  useEffect(() => { setNow(new Date()); }, []);
+  const dateLabel = now && formatListingDateLabel(property.createdAt, property.updatedAt, now);
   const showLayoutSpecs = usesResidentialLayoutFields(property.propertyType);
   const extraFeatureTags = !showLayoutSpecs ? property.features.slice(0, 2) : [];
   const contactMethods =
@@ -463,25 +465,25 @@ export default function PropertyCard({
             {formatPropertyPrice(property)}
           </span>
           <div className={`${specsClassName} flex flex-wrap items-center font-semibold text-slate-500 dark:text-slate-400`}>
-            {showLayoutSpecs && (
-              <>
+            {showLayoutSpecs && property.bedrooms > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <BedDouble className="h-4 w-4" />
                   {property.bedrooms}
                 </span>
+            )}
+            {showLayoutSpecs && property.bathrooms > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <Bath className="h-4 w-4" />
                   {property.bathrooms}
                 </span>
-              </>
             )}
-            {(showLayoutSpecs || property.parking > 0) && (
+            {property.parking > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Car className="h-4 w-4" />
                 {property.parking}
               </span>
             )}
-            {property.areaSqm && (
+            {Number(property.areaSqm) > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Ruler className="h-4 w-4" />
                 {property.areaSqm} m²
@@ -542,7 +544,7 @@ export default function PropertyCard({
         {isUserListing && !panelHref ? (
           detailsBlock
         ) : (
-          <Link href={panelHref ?? getListingHref(property)} className="block">
+          <Link prefetch={false} href={panelHref ?? getListingHref(property)} className="block">
             {detailsBlock}
           </Link>
         )}
@@ -570,7 +572,7 @@ export default function PropertyCard({
 
   return (
     <article className={cardShellClassName}>
-      <Link href={getListingHref(property)} className="flex min-h-0 flex-1 flex-col">
+      <Link prefetch={false} href={getListingHref(property)} className="flex min-h-0 flex-1 flex-col">
         {content}
       </Link>
       {contactActions}

@@ -1,5 +1,6 @@
 'use client';
 
+import { photoLimitFor } from '@/lib/photoLimits';
 import ListingPriceField from '@/components/ListingPriceField';
 import { canRequestPrice, listingPrice } from '@/lib/listingPrice';
 
@@ -42,6 +43,7 @@ type ListingEditorData = {
   address_extra?: string | null;
   description: string;
   features: string[];
+  publication_kind?: string | null;
   images: string[];
   video_url?: string | null;
   tour_url?: string | null;
@@ -191,9 +193,11 @@ export default function ListingEditorForm({
     cityInputRef.current?.showPicker?.();
   }
 
+  const photoLimit = photoLimitFor(accountType, listing.publication_kind);
   function handlePhotos(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? [])
       .filter((file) => file.type.startsWith('image/'))
+      .slice(0, Math.max(0, photoLimit - images.length - newPhotos.length))
       .map((file) => ({ file, url: URL.createObjectURL(file) }));
 
     setNewPhotos((current) => [...current, ...selected]);
@@ -648,7 +652,7 @@ export default function ListingEditorForm({
 
       <div className="rounded-2xl border border-sand-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <p className="text-sm font-semibold text-slate-900 dark:text-white">Fotos do anúncio</p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Mínimo 6 fotos. Máximo 10.</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Mínimo 6 fotos. Máximo {photoLimit}. Selecionadas: {images.length + newPhotos.length}.</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {images.map((image, index) => (
             <div key={image} className="space-y-2">
