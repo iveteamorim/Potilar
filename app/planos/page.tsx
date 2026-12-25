@@ -113,7 +113,7 @@ function Pricing() {
   return (
     <section id="planos" aria-labelledby="plan-heading">
       <div className={styles.row}>
-        <h2 id="plan-heading">Planos profissionais</h2>
+        <h2 id="plan-heading">Escolha seu plano</h2>
         <Link href="#comparar" className={styles.link}>Comparar recursos <ChevronDown size={16} /></Link>
       </div>
       <div className={styles.cards}>
@@ -199,7 +199,7 @@ export default function PlanosPage() {
     <main className={styles.page}>
       <header className={styles.hero}>
         <p className={styles.label}>Corretores e imobiliárias</p>
-        <h1>Planos para anunciar <span>no RN</span></h1>
+        <h1>Planos <span>profissionais</span></h1>
         <p>Comece com até {getFreeActiveLimit('corretor')} imóveis ativos grátis. Negocie diretamente com os interessados, sem comissão para a PotiLar.</p>
         <div className={styles.actions}>
           <Link className={styles.action} href="/login?mode=signup">Começar grátis <ArrowRight size={17} /></Link>
