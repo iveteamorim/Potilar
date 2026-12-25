@@ -153,8 +153,10 @@ function Pricing() {
 
 function Integration() {
   return (
-    <section id="integracao-crm" className={styles.crm} aria-label="Integração com CRM">
+    <section id="integracao-crm" className={styles.crm} aria-labelledby="crm-heading">
       <div>
+        <h2 id="crm-heading">Integração com seu CRM imobiliário</h2>
+        <p>Com um XML compatível, você pode importar sua carteira e sincronizar preços, fotos e disponibilidade sem recadastrar cada imóvel.</p>
         <ol className={styles.flow}>
           <li><span><PanelsTopLeft /></span>Seu CRM</li>
           <li><span><RefreshCw /></span>Integração XML</li>
@@ -164,6 +166,9 @@ function Integration() {
           {providers.map(name => <li key={name}>{name}</li>)}
         </ul>
         <p className={styles.note}>A compatibilidade com esses e outros sistemas depende da análise do formato de exportação.</p>
+        <Link href="/contato#formulario" className={styles.action}>
+          Consultar integração com meu CRM <ArrowRight size={17} aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );

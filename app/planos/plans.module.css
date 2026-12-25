@@ -76,6 +76,9 @@
 .offer .action:hover {background:#abffda}
 .skyline {position:absolute; z-index:-1; bottom:-2px; right:13%; height:96%; width:auto; opacity:.17; pointer-events:none}
 .crm {text-align:center}
+.crm h2 + p {max-width:640px; margin:10px auto 28px; text-wrap:balance}
+.crm .action {margin-top:22px; max-width:100%; text-wrap:balance; line-height:1.4}
+.crm .action svg {flex:none}
 .crm > div {max-width:760px; margin:auto}
 .columns {display:grid; grid-template-rows:auto auto 1fr}
 .flow {display:grid; grid-template-columns:1fr 1fr 1fr; position:relative; isolation:isolate}
