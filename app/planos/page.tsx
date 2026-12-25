@@ -5,7 +5,9 @@ import {
   BadgeCheck,
   Building2,
   CheckCircle2,
+  FileSpreadsheet,
   LayoutDashboard,
+  RefreshCw,
   MapPin,
   MessageCircle,
   ShieldCheck,
@@ -223,6 +225,44 @@ export default function PlanosPage() {
                 </p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section
+          id="integracao-crm"
+          aria-labelledby="crm-heading"
+          className="grid scroll-mt-24 items-center gap-8 rounded-[2rem] border border-ocean-100 bg-ocean-50 p-6 dark:border-slate-700 dark:bg-slate-900 sm:p-9 lg:grid-cols-[1.15fr_1fr] lg:gap-12 lg:p-12"
+        >
+          <div>
+            <h2 id="crm-heading" className="text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">
+              Integração com seu CRM imobiliário
+            </h2>
+            <p className="mt-4 max-w-xl leading-7 text-slate-700 dark:text-slate-200">
+              Anuncie na PotiLar sem cadastrar cada imóvel novamente. Continue gerenciando sua carteira no sistema que sua equipe já usa.
+            </p>
+            <ul className="mt-6 space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-200">
+              <li className="flex items-start gap-3">
+                <FileSpreadsheet aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-ocean-700 dark:text-ocean-300" />
+                Importe vários imóveis de uma só vez por planilha ou XML.
+              </li>
+              <li className="flex items-start gap-3">
+                <RefreshCw aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-ocean-700 dark:text-ocean-300" />
+                Com um XML compatível, sincronize preços, fotos e disponibilidade automaticamente.
+              </li>
+            </ul>
+          </div>
+          <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-slate-950 sm:p-7">
+            <h3 className="text-xl font-semibold text-slate-950 dark:text-white">Qual sistema você usa?</h3>
+            <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Se você usa Kenlo, Loft CRM, Vista, Jetimob, Imobzi, Tecimob, ImobiBrasil ou outro sistema, informe o nome do CRM e o número de imóveis da sua carteira.
+            </p>
+            <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              Nossa equipe avalia o formato de exportação e confirma as opções de integração antes da contratação.
+            </p>
+            <Link href="/contato#formulario" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ocean-700 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-ocean-800 focus-visible:outline-offset-4 sm:w-auto">
+              Consultar integração com meu CRM
+              <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+            </Link>
           </div>
         </section>
 
