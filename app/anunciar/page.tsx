@@ -3,18 +3,13 @@ import AnunciarForm from '@/components/AnunciarForm';
 import styles from './listing.module.css';
 import Link from 'next/link';
 import { resolveCityPrefill } from '@/lib/cityPages';
-import { PLANS, getFreeListingLimit, getLaunchPromoDeadlineLabel, isLaunchPromoActive } from '@/lib/plans';
+import { PLANS, getFreeListingLimit } from '@/lib/plans';
 import { isPropertyType } from '@/lib/propertyTypes';
 import { createClient } from '@/lib/supabase/server';
 
 export function generateMetadata(): Metadata {
-  const promoActive = isLaunchPromoActive();
-  const freeLimit = getFreeListingLimit();
-  const promoDeadline = getLaunchPromoDeadlineLabel();
   const title = 'Anunciar imóvel grátis no Rio Grande do Norte';
-  const description = promoActive
-    ? `Anuncie imóvel grátis no Rio Grande do Norte (RN). Até ${freeLimit} anúncios grátis por 60 dias na Potilar, promoção até ${promoDeadline}. Casas, apartamentos, terrenos e temporada com contato direto.`
-    : `Anuncie imóvel grátis no Rio Grande do Norte (RN). Até ${freeLimit} anúncios grátis por 60 dias na Potilar. Casas, apartamentos, terrenos e temporada com contato direto.`;
+  const description = 'Anuncie seu imóvel no Rio Grande do Norte com fotos, preço e contato direto na PotiLar.';
 
   return {
     title,
@@ -57,7 +52,7 @@ export default async function AnunciarPage({
   let defaultPhone = '';
   let defaultEmail = '';
   let defaultDocument = '';
-  let accountType = 'particular';
+  let accountType: string | undefined;
   let isAdmin = false;
   const referralCode = normalizeReferral(searchParams?.ref);
   const defaultCity = resolveCityPrefill(searchParams?.cidade);
@@ -82,7 +77,7 @@ export default async function AnunciarPage({
       defaultName = profile?.full_name ?? '';
       defaultPhone = profile?.phone ?? '';
       defaultDocument = profile?.advertiser_document ?? '';
-      accountType = profile?.account_type ?? 'particular';
+      accountType = profile?.account_type ?? undefined;
       isAdmin = profile?.role === 'admin';
     }
   } catch {
@@ -96,10 +91,9 @@ export default async function AnunciarPage({
       <div>
         <header className={styles.intro}>
           <h1>Anunciar imóvel grátis no Rio Grande do Norte</h1>
-          {accountType === 'particular' && (
+          {isAuthenticated && accountType === 'particular' && (
             <p>Publique até {freeLimit} anúncios grátis por {PLANS.listing.standardDurationDays} dias.</p>
           )}
-          <div>Casas, apartamentos, terrenos e imóveis de temporada {defaultCity ? `em ${defaultCity}, RN` : 'em todo o RN'}.</div>
         </header>
         {isAuthenticated ? (
           <div>
@@ -109,7 +103,7 @@ export default async function AnunciarPage({
               defaultPhone={defaultPhone}
               defaultEmail={defaultEmail}
               defaultDocument={defaultDocument}
-              accountType={accountType}
+              accountType={accountType ?? 'particular'}
               isAdmin={isAdmin}
               defaultCity={defaultCity}
               defaultPropertyType={defaultPropertyType}

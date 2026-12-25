@@ -20,7 +20,6 @@
 .intro h1,.panel h2 {font-family: inherit; font-weight: 800; letter-spacing: -.035em; line-height: 1.2}
 .intro h1 {font-size: clamp(27px, 3.2vw, 42px)}
 .intro p {margin-top: 8px; color: var(--green); font-weight: 700; font-size: clamp(18px, 2vw, 28px)}
-.intro div {margin-top: 6px; color: var(--muted); font-weight: 550; font-size: clamp(14px, 1.4vw, 19px)}
 .steps {
   --size: 44px;
   position: relative;
