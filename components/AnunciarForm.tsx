@@ -922,7 +922,7 @@ export default function AnunciarForm({
 
             <div className={`grid gap-3 ${showResidentialFields ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
               <div className="space-y-1.5">
-                <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-500">Preço</span>
+                <span className="text-sm font-bold text-[#10182b] dark:text-slate-100">Preço</span>
                 <ListingPriceField accountType={accountType} price={amount} setPrice={setPrice} onRequest={onRequest} setOnRequest={setOnRequest} />
               </div>
               {isSeasonal && (
@@ -938,15 +938,15 @@ export default function AnunciarForm({
               {showResidentialFields && (
                 <>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-500">Quartos</span>
+                    <span className="text-sm font-bold text-[#10182b] dark:text-slate-100">Quartos</span>
                     <input type="number" min="0" placeholder="0" value={bedrooms} onChange={(event) => setBedrooms(event.target.value)} className={inputClass} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-500">Banheiros</span>
+                    <span className="text-sm font-bold text-[#10182b] dark:text-slate-100">Banheiros</span>
                     <input type="number" min="0" placeholder="0" value={bathrooms} onChange={(event) => setBathrooms(event.target.value)} className={inputClass} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-slate-500">Garagem</span>
+                    <span className="text-sm font-bold text-[#10182b] dark:text-slate-100">Garagem</span>
                     <input type="number" min="0" placeholder="0" value={parking} onChange={(event) => setParking(event.target.value)} className={inputClass} />
                   </label>
                 </>
