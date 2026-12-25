@@ -200,13 +200,10 @@ export default function PlanosPage() {
       <header className={styles.hero}>
         <p className={styles.label}>Corretores e imobiliárias</p>
         <h1>Planos <span>profissionais</span></h1>
-        <p>Comece com até {getFreeActiveLimit('corretor')} imóveis ativos grátis. Negocie diretamente com os interessados, sem comissão para a PotiLar.</p>
-        <div className={styles.actions}>
-          <Link className={styles.action} href="/login?mode=signup">Começar grátis <ArrowRight size={17} /></Link>
-          <Link className={styles.link} href="#grandes-carteiras">Tenho mais de 80 imóveis <ArrowRight size={16} /></Link>
-        </div>
+        <p><Link className={styles.signup} href="/login?mode=signup">Anuncie até {getFreeActiveLimit('corretor')} imóveis grátis</Link>. Negocie diretamente com os interessados, sem comissões.</p>
         <nav className={styles.nav} aria-label="Nesta página">
           <Link href="#planos">Ver planos</Link>
+          <Link href="#grandes-carteiras">Plano personalizado</Link>
           <Link href="#integracao-crm">Integração com CRM</Link>
           <Link href="#particular">Sou particular</Link>
           <Link href="#extras">Destaques e temporada</Link>

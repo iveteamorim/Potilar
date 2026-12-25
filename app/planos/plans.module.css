@@ -33,10 +33,11 @@
 .page .label {color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 12px}
 .hero {padding-top: clamp(40px, 5vw, 75px); text-align: center}
 .hero h1 {font-size: clamp(36px, 4.4vw, 62px); letter-spacing: -.055em}
+.signup {color:var(--blue); font-weight:650; text-decoration:underline; text-underline-offset:3px}
 .hero h1 span {color: var(--blue); white-space: nowrap}
 .hero h1 + p {margin: 18px auto 24px; max-width: 625px; font-size: 17px}
-.actions,.nav,.row,.cardHead,.enterprise,.item,.page summary,.columns h3 {display:flex; align-items:center; justify-content:space-between; gap:16px}
-.actions,.nav {justify-content:center; flex-wrap:wrap; gap: 12px 30px}
+.nav,.row,.cardHead,.enterprise,.item,.page summary,.columns h3 {display:flex; align-items:center; justify-content:space-between; gap:16px}
+.nav {justify-content:center; flex-wrap:wrap; gap: 12px 30px}
 .action,.link,.subscribe {display:inline-flex; gap:10px; align-items:center; justify-content:center; font-size:14px; font-weight:700; transition: background .2s, color .2s}
 .action,.subscribe {background:#105e8d; color:white; padding:13px 22px; border-radius:11px; min-height:48px}
 .action:hover {background:#0d476c}
@@ -123,7 +124,7 @@
   .cards h3 {font-size:22px}
   .cards :is(li,p) {font-size:14px}
   .row,.enterprise {flex-direction:column; align-items:start; gap:10px}
-  .actions {flex-direction:column; gap:17px}
+  .nav a:last-child {grid-column:1/-1}
   .hero h1 + p {font-size:15px}
   .nav {display:grid; grid-template-columns:1fr 1.3fr; font-size:13px; gap:16px 8px; margin:30px 0}
   .enterprise {padding:26px 22px; gap:22px}
