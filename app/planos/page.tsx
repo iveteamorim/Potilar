@@ -24,7 +24,7 @@ const particularPlans = [
   {
     name: `Até ${getFreeListingLimit()} anúncios grátis`,
     price: 'R$ 0',
-    details: `Cada anúncio grátis fica ativo por ${PLANS.listing.standardDurationDays} dias.`
+    details: `Cada anúncio fica ativo por ${PLANS.listing.standardDurationDays} dias.`
   },
   {
     name: 'Anúncio comum adicional',
@@ -225,18 +225,14 @@ export default function PlanosPage() {
         </div>
       </section>
 
-      <section className={styles.split} id="particular">
-        <div>
-          <p className={styles.label}>Particulares</p>
-          <h2>Anuncie seu próprio imóvel</h2>
-          <p>Para venda ou aluguel de casas, apartamentos e terrenos.</p>
-          <Link href="/anunciar" className={styles.link}>Anunciar imóvel <ArrowRight size={17} /></Link>
-        </div>
+      <section className={styles.particular} id="particular">
+        <h2 className={styles.accent}>Anúncios para particulares</h2>
         <dl>{particularPlans.map(plan => (
           <div className={styles.item} key={plan.name}>
             <dt>{plan.name}<small>{plan.details}</small></dt><dd>{plan.price}</dd>
           </div>
         ))}</dl>
+        <Link href="/anunciar" className={styles.action}>Anunciar imóvel <ArrowRight size={17} /></Link>
       </section>
 
       <section className={styles.faq} id="perguntas-frequentes">
