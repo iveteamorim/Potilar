@@ -18,7 +18,11 @@ export async function GET(request: Request) {
       if (!owner) return;
       try {
         await syncOwner(owner, 'run');
-      } catch {
+      } catch (error) {
+        const code = error instanceof Error ? error.message : '';
+        const known = ['xml_busy', 'xml_storage', 'xml_lock_cleanup', 'xml_invalid', 'xml_empty',
+          'xml_url', 'xml_size', 'xml_id', 'professional'];
+        console.error('sync-xml', known.includes(code) ? code : 'unexpected');
         failed++;
       }
     }
@@ -26,5 +30,5 @@ export async function GET(request: Request) {
   const total = owners.length;
   await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
   if (total) revalidatePath('/mi-cuenta', 'layout');
-  return Response.json({ total, failed });
+  return Response.json({ total, failed }, { status: failed ? 503 : 200 });
 }

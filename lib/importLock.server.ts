@@ -16,18 +16,45 @@ export async function ready(create = false) {
 export async function locked<T>(owner: string, work: () => Promise<T>) {
   const files = store();
   const lock = 'locks/' + owner;
-  const acquire = () => files.upload(lock, Buffer.from('1'), { upsert: false });
-  if ((await acquire()).error) {
+  const acquire = () => files.upload(lock, '1', { upsert: false, contentType: 'text/plain' });
+  async function inspect() {
     const result = await files.list('locks', { search: owner });
-    const old = result.data?.find((f) => f.name === owner);
-    if (!old?.created_at || Date.now() - Date.parse(old.created_at) < 600000) throw Error('xml_busy');
-    await files.remove([lock]);
-    if ((await acquire()).error) throw Error('xml_busy');
+    if (result.error) throw Error('xml_storage');
+    return result.data.find((f) => f.name === owner);
   }
+  async function release(id: string) {
+    if (!id) throw Error('xml_storage');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 200 * attempt));
+      try {
+        // A timed-out DELETE may already have succeeded. Never retry against a replacement.
+        const current = await inspect();
+        if (!current || current.id !== id) return;
+        const removed = await files.remove([lock]);
+        if (!removed.error && (await inspect())?.id !== id) return;
+      } catch {
+        // Recheck the object before trying again, including after transport errors.
+      }
+    }
+    throw Error('xml_lock_cleanup');
+  }
+  let acquired = await acquire();
+  if (acquired.error) {
+    const old = await inspect();
+    if (!old?.id) throw Error('xml_storage');
+    const created = Date.parse(old.created_at ?? '');
+    if (!Number.isFinite(created) || Date.now() - created < 600000) throw Error('xml_busy');
+    await release(old.id);
+    acquired = await acquire();
+    if (acquired.error) throw Error((await inspect()) ? 'xml_busy' : 'xml_storage');
+  }
+  const id = acquired.data.id;
+  if (!id) throw Error('xml_storage');
   try {
     return await work();
   } finally {
-    await files.remove([lock]);
+    // Do not turn a committed import into a failed one that the caller may resubmit.
+    await release(id).catch(() => console.error('xml_lock_cleanup'));
   }
 }
 
