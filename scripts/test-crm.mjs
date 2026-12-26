@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseCrm, crmPatch, crmId, checkedUrl } from '../lib/crmXml.ts';
+import { xmlReview, parseCrm, crmPatch, crmId, checkedUrl } from '../lib/crmXml.ts';
 const item =
   '<Listing><ListingID>001</ListingID><Title><![CDATA[Casa & jardim]]></Title><Location><City>Natal</City></Location><Details><ListPrice currency="BRL">250000.00</ListPrice></Details><Media><Item medium="image">https://example.com/a.jpg</Item></Media></Listing>';
 const [row] = parseCrm('<Listings>' + item + '</Listings>');
@@ -73,3 +73,30 @@ assert.equal(comparePortfolio([{ ...csv, id }], [entry], {}).options.length, 0);
 assert.equal(comparePortfolio([csv], [entry], links).homes.length, 0);
 assert.deepEqual(crmPatch(csv, true, row.values), { status: 'paused' });
 console.log('CSV to XML linking checks passed');
+
+const sample = (price, code = 'a') =>
+  '<Imovel><Codigo>' + code + '</Codigo><Cidade>Natal</Cidade><ValorVenda>' + price + '</ValorVenda></Imovel>';
+for (const price of ['Sob consulta', 'SOB CONSULTA', '0', 'R$ 0,00']) {
+  const mixed = parseCrm('<Imoveis>' + sample(price) + sample('120000', 'b') + '</Imoveis>');
+  assert.equal(mixed[0].values.price, 0);
+  assert.equal(mixed[0].values.bedrooms, null);
+  assert.equal(mixed[0].values.bathrooms, null);
+  assert.equal(mixed[1].values.price, 120000);
+}
+for (const price of ['', 'invalido', '-1', '999999999999']) assert.throws(() => parseCrm(sample(price)));
+assert.equal(parseCrm(sample('100', ''), 'once').length, 1);
+assert.throws(() => parseCrm(sample('100', '')));
+assert.equal(parseCrm(sample('100').replace('</Imovel>', '<Quartos>0</Quartos></Imovel>'))[0].values.bedrooms, 0);
+const large = '<Imoveis>' + Array.from({length:500}, (_, i) => sample('250000', String(i))).join('') + '</Imoveis>';
+assert.equal(parseCrm(large).length, 500);
+console.log('Mixed XML, unknown counts, one-time and 500 property checks passed');
+
+const feedUrl = 'https://example.com/feed.xml';
+const batchPreview = xmlReview(large, feedUrl, 'sync', 'owner');
+assert.equal(batchPreview.summary.sample.length, 5);
+assert.equal(batchPreview.summary.total, 500);
+assert.equal(batchPreview.summary.sample[0].bedrooms, null);
+assert.notEqual(batchPreview.summary.digest, xmlReview(large, feedUrl, 'once', 'owner').summary.digest);
+assert.notEqual(batchPreview.summary.digest, xmlReview(large, feedUrl, 'sync', 'other').summary.digest);
+assert.notEqual(batchPreview.summary.digest, xmlReview(large.replace('250000','250001'), feedUrl, 'sync', 'owner').summary.digest);
+assert.equal(xmlReview('<Imovel><Codigo>abc</Codigo><Status>Vendido</Status></Imovel>', feedUrl, 'once','owner').active.length,0);

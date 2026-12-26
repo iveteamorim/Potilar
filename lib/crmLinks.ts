@@ -6,7 +6,7 @@ type Home = {
   transaction: string;
   price: number;
   area_sqm: number | null;
-  bedrooms: number;
+  bedrooms: number | null;
   images: string[];
 };
 type Listing = Home & { id: string; status: string };

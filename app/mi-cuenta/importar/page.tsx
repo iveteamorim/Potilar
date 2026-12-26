@@ -6,9 +6,10 @@ import { getListingCapacitySnapshot } from '@/lib/listingCapacity.server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, Upload } from 'lucide-react';
+import XmlImportForm from './XmlImportForm';
+import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { manageXml, importListingsFromCsv, importListingsFromXml } from './actions';
+import { manageXml, importListingsFromCsv } from './actions';
 import { SpreadsheetImportForm } from './SpreadsheetImportForm';
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ function getErrorMessage(error?: string, limit?: string, available?: string) {
     const availableText = available === '0' ? ' Nao ha vagas gratis disponiveis. Nao criamos cobrancas automaticas na importacao.' : available ? ` Voce ainda pode importar ${available} anuncio(s) agora.` : '';
     return `${limitText}${availableText}`;
   }
+  if(error==='xml_changed') return 'O conteúdo do XML mudou. Analise novamente antes de confirmar.';
   if(error==='xml_busy') return 'Já existe uma conexão ou sincronização em andamento. Atualize a página.';
   if(error==='xml_id') return 'Cada imóvel precisa de um código único e permanente no XML.';
   if(error==='xml_size') return 'O arquivo XML supera o limite de 8 MB.';
@@ -125,36 +127,15 @@ export default async function ImportarPage({
               {feed.linkedOnly && <p>Somente anúncios vinculados serão atualizados. Novos imóveis não serão importados automaticamente.</p>}
               <p>Sincronização a cada 6 horas. Última tentativa em {new Date(feed.at).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'})} (RN).</p>
               <p role="status" className={feed.error?'text-red-600':'font-semibold'}>{feed.error?getErrorMessage(feed.message):feed.message}</p>
+              <XmlImportForm initialSync connected slots={unlimited ? null : importableSlots} />
               <form action={manageXml} className="flex flex-wrap gap-4">
-                <button name="action" value="run" className="rounded-xl bg-ocean-700 px-5 py-3 font-semibold text-white">Sincronizar agora</button>
                 <button name="action" value="disconnect" className="underline">Desconectar sem excluir anúncios</button>
               </form>
             </div>
           ) : method === 'planilha' ? (
             <SpreadsheetImportForm photoLimit={photoLimitFor(profile.account_type, snapshot.decision.action === "allow_plan" ? "plan" : "free")} canRepair={managingBroker} slots={importableSlots} action={importListingsFromCsv} />
           ) : (
-            <form action={importListingsFromXml} className="space-y-4">
-              <div>
-                <label htmlFor="import-url" className="font-bold sm:text-lg text-slate-950 dark:text-white">URL do XML</label>
-                <p id="import-url-help" className="mt-1 text-sm sm:text-base text-slate-600 dark:text-slate-300">
-                  Use o link gerado pelo seu site ou CRM.
-                </p>
-              </div>
-              <div className="space-y-1">
-                <label className="flex items-center gap-2 font-semibold"><input type="checkbox" defaultChecked={searchParams?.conectar === '1'} name="action" value="connect" />Sincronizar automaticamente a cada 6 horas</label>
-                <p className="text-sm">Use códigos únicos no XML. Novos imóveis vão para revisão dentro da sua cota. Atualizamos preços e fotos e pausamos anúncios vendidos, alugados ou retirados pelo CRM. Anúncios antigos não são vinculados automaticamente.</p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <input id="import-url" name="xml_url" type="url" required aria-describedby="import-url-help"
-                  placeholder="https://seusite.com.br/imoveis.xml"
-                  className="min-h-12 sm:text-base min-w-0 flex-1 rounded-xl border border-sand-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
-                />
-                <button type="submit" className="inline-flex min-h-12 sm:px-7 sm:text-base shrink-0 items-center justify-center gap-2 rounded-xl bg-ocean-700 px-4 text-sm font-semibold text-white hover:bg-ocean-800">
-                  <Upload className="h-4 w-4" aria-hidden="true" />
-                  Importar XML
-                </button>
-              </div>
-            </form>
+            <XmlImportForm initialSync={searchParams?.conectar === '1'} slots={unlimited ? null : importableSlots} />
           )}
         </section>
 

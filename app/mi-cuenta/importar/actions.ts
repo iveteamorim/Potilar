@@ -1,11 +1,12 @@
 'use server';
 
 import { listingPlace } from '@/lib/listingPlace';
-import { PROFESSIONAL_PHOTO_LIMIT, photoLimitFor } from '@/lib/photoLimits';
+import { photoLimitFor } from '@/lib/photoLimits';
 import { publicContactEmail } from '@/lib/publicContactEmail';
 import {registerImport} from '@/lib/courtesyStore.server';
 import {ownerPages} from '@/lib/ownerPages.server';
-import {withImportLock,syncOwner} from '@/lib/crmSync.server';
+import {withImportLock,syncOwner,reviewFeed} from '@/lib/crmSync.server';
+import { xmlReview } from '@/lib/crmXml';
 import {downloadXml} from '@/lib/crmDownload';
 import { hasAdminImportAccess } from '@/lib/adminReturnSession';
 import { parseSpreadsheet } from '@/lib/listingSpreadsheet';
@@ -31,98 +32,35 @@ type ImportRow = {
   images: string[];
 };
 
-const ALLOWED_PROPERTY_TYPES = ['Casa', 'Apartamento', 'Terreno', 'Kitnet/Conjugado', 'Ponto comercial'];
-const ALLOWED_TRANSACTIONS = ['Compra', 'Aluguel', 'Temporada'];
 const MAX_IMPORT_ROWS = 120;
 
-function parseNumber(value: string, fallback = 0) {
-  const normalized = value.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function normalizeChoice(value: string, allowed: string[], fallback: string) {
-  const normalized = slugify(value);
-  return allowed.find((item) => slugify(item) === normalized) ?? fallback;
-}
-
-function decodeXml(value: string) {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim();
-}
-
-function getTagValue(block: string, names: string[]) {
-  for (const name of names) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = block.match(new RegExp(`<(?:[\\w-]+:)?${escaped}[^>]*>([\\s\\S]*?)<\\/(?:[\\w-]+:)?${escaped}>`, 'i'));
-    if (match?.[1]) return decodeXml(match[1].replace(/<[^>]*>/g, ' '));
+export async function previewXml(raw: string, sync: boolean, connected = false) {
+  const db = createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return { error: 'Entre novamente para analisar o XML.' } as const;
+  const { data: profile } = await db.from('profiles').select('role,account_type').eq('id', user.id).single();
+  if (!profile || (profile.role !== 'admin' && !['corretor', 'imobiliaria'].includes(profile.account_type))) {
+    return { error: 'A importação exige uma conta profissional.' } as const;
   }
-  return '';
-}
-
-function getRepeatedTagValues(block: string, names: string[]) {
-  const values: string[] = [];
-
-  for (const name of names) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`<(?:[\\w-]+:)?${escaped}[^>]*>([\\s\\S]*?)<\\/(?:[\\w-]+:)?${escaped}>`, 'gi');
-    for (const match of block.matchAll(pattern)) {
-      const value = decodeXml((match[1] ?? '').replace(/<[^>]*>/g, ' '));
-      if (/^https?:\/\//i.test(value)) values.push(value);
+  try {
+    const url = raw.trim();
+    if (sync) {
+      const summary = await reviewFeed(user.id, url, connected, await hasAdminImportAccess(user.id));
+      return { summary: { ...summary, mode: 'sync' } } as const;
     }
+    const xml = await downloadXml(url);
+    const { summary } = xmlReview(xml, url, 'once', user.id);
+    return { summary: { ...summary, mode: 'once' } } as const;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    const messages: Record<string,string> = {
+      xml_id: 'Para sincronizar, cada imóvel precisa de um código único e permanente.',
+      xml_empty: 'Nenhum imóvel encontrado.',
+      xml_size: 'O XML ultrapassa o limite de 8 MB.',
+      xml_invalid: 'Confira o formato do XML, a cidade e o preço dos imóveis.',
+    };
+    return { error: messages[code] || 'Não foi possível ler o XML. Confira o link e o formato.' } as const;
   }
-
-  const urlMatches = block.match(/https?:\/\/[^\s<>"']+\.(?:jpg|jpeg|png|webp)(?:\?[^\s<>"']*)?/gi) ?? [];
-  return Array.from(new Set([...values, ...urlMatches])).slice(0, PROFESSIONAL_PHOTO_LIMIT);
-}
-
-function splitXmlItems(xml: string) {
-  const itemPattern = /<(Listing|Imovel|Imóvel|Property|item|ad|Anuncio|Anúncio)[^>]*>[\s\S]*?<\/\1>/gi;
-  const items = xml.match(itemPattern);
-  if (items?.length) return items;
-
-  const listingPattern = /<[^>]*(?:Listing|Imovel|Property|Anuncio)[^>]*>[\s\S]*?<\/[^>]*(?:Listing|Imovel|Property|Anuncio)>/gi;
-  return xml.match(listingPattern) ?? [];
-}
-
-function parseRowsFromXml(xml: string): ImportRow[] {
-  return splitXmlItems(xml)
-    .map((block) => {
-      const title = getTagValue(block, ['Title', 'Titulo', 'Título', 'title', 'titulo']);
-      const propertyType = getTagValue(block, ['PropertyType', 'TipoImovel', 'Tipo', 'type', 'categoria']);
-      const transaction = getTagValue(block, ['TransactionType', 'Finalidade', 'Operacao', 'Operação', 'transaction']);
-      const price = getTagValue(block, ['Price', 'Preco', 'Preço', 'Valor', 'price']);
-      const city = getTagValue(block, ['City', 'Cidade', 'city', 'Localidade']);
-      const neighborhood = getTagValue(block, ['Neighborhood', 'Bairro', 'neighborhood']);
-      const bedrooms = getTagValue(block, ['Bedrooms', 'Dormitorios', 'Dormitórios', 'Quartos', 'bedrooms']);
-      const bathrooms = getTagValue(block, ['Bathrooms', 'Banheiros', 'bathrooms']);
-      const parking = getTagValue(block, ['Garage', 'Garagem', 'Vagas', 'ParkingSpaces', 'parking']);
-      const areaSqm = getTagValue(block, ['LivingArea', 'AreaUtil', 'ÁreaÚtil', 'Area', 'area']);
-      const description = getTagValue(block, ['Description', 'Descricao', 'Descrição', 'description']);
-      const images = getRepeatedTagValues(block, ['Image', 'Imagem', 'Foto', 'Photo', 'URLArquivo', 'Url']);
-
-      return {
-        title: title || `${normalizeChoice(propertyType, ALLOWED_PROPERTY_TYPES, 'Imovel')} em ${city}`,
-        propertyType: normalizeChoice(propertyType, ALLOWED_PROPERTY_TYPES, 'Casa'),
-        transaction: normalizeChoice(transaction, ALLOWED_TRANSACTIONS, /venda|compr/i.test(transaction) ? 'Compra' : 'Aluguel'),
-        price: Math.max(0, Math.round(parseNumber(price))),
-        city,
-        neighborhood: neighborhood || null,
-        bedrooms: Math.max(0, Math.round(parseNumber(bedrooms))),
-        bathrooms: Math.max(0, Math.round(parseNumber(bathrooms))),
-        parking: Math.max(0, Math.round(parseNumber(parking))),
-        areaSqm: areaSqm ? Math.max(0, parseNumber(areaSqm)) : null,
-        description: description || title,
-        images
-      };
-    })
-    .filter((row) => row.title && row.city && row.description);
 }
 
 export async function importListingsFromCsv(formData: FormData) {
@@ -320,7 +258,7 @@ export async function manageXml(formData:FormData) {
   if(action!=='connect' && action!=='run' && action!=='disconnect') return;
   let issue='';
   try {
-    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim(), await hasAdminImportAccess(user.id));
+    await syncOwner(user.id,action,String(formData.get('xml_url')||'').trim(), await hasAdminImportAccess(user.id), String(formData.get('digest') || ''));
   } catch(error) {
     issue=error instanceof Error && /^xml_[a-z]+$/.test(error.message)?error.message:'xml_invalid';
   }
@@ -335,7 +273,19 @@ export async function importListingsFromXml(formData: FormData) {
   const xmlUrl = String(formData.get('xml_url') ?? '').trim();
   const xml=await downloadXml(xmlUrl).catch(()=>null);
   if(!xml) redirect('/mi-cuenta/importar?error=xml_fetch');
-  const rows = parseRowsFromXml(xml);
+  let review: ReturnType<typeof xmlReview>;
+  try {
+    review = xmlReview(xml, xmlUrl, 'once', user.id);
+  } catch {
+    redirect('/mi-cuenta/importar?error=xml_invalid');
+  }
+  if (review.summary.digest !== formData.get('digest')) redirect('/mi-cuenta/importar?error=xml_changed');
+  const rows: ImportRow[] = review.active.map(({values: v}) => ({
+    title: v.title, propertyType: v.property_type, transaction: v.transaction, price: v.price,
+    city: v.location, neighborhood: v.neighborhood, bedrooms: v.bedrooms ?? 0,
+    bathrooms: v.bathrooms ?? 0, parking: v.parking ?? 0, areaSqm: v.area_sqm,
+    description: v.description, images: v.images,
+  }));
 
   if (rows.length === 0) {
     redirect('/mi-cuenta/importar?error=xml_empty');

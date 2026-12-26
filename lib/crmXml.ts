@@ -68,22 +68,22 @@ function record(fields: Fields, images: string[]) {
       : /alug|rent|locac/.test(deal) || fields.has('rentalprice')
         ? 'Aluguel'
         : 'Compra';
-  const price = Math.round(
-    number(
-      get(
-        ...(transaction === 'Compra'
-          ? ['listprice', 'valorvenda']
-          : ['rentalprice', 'valoraluguel', 'valorlocacao']),
-        'price',
-        'valor',
-        'preco',
-      ),
-    ),
+  const rawPrice = get(
+    ...(transaction === 'Compra' ? ['listprice', 'valorvenda'] : ['rentalprice', 'valoraluguel', 'valorlocacao']),
+    'price', 'valor', 'preco',
   );
+  const price = Math.round(number(rawPrice));
+  const onRequest = /^(?:(?:preco|valor) )?(?:sob consulta|a consultar|consulte|on request)$/.test(norm(rawPrice))
+    || /^(?:R\$\s*)?0+(?:[.,]0+)?$/i.test(rawPrice);
+  const count = (...keys: string[]) => {
+    const raw = get(...keys);
+    return /^\d+(?:[.,]0+)?$/.test(raw) ? number(raw) : null;
+  };
   const title = get('title', 'titulo') || property_type + ' em ' + city;
   return {
     code,
     removed,
+    validPrice: onRequest || (price > 0 && price <= 2147483647),
     values: {
       title,
       price,
@@ -93,15 +93,15 @@ function record(fields: Fields, images: string[]) {
       transaction,
       description: get('description', 'descricao') || title,
       neighborhood: get('neighborhood', 'bairro') || null,
-      bedrooms: Math.round(number(get('bedrooms', 'quartos', 'dormitorios'))),
-      bathrooms: Math.round(number(get('bathrooms', 'banheiros'))),
-      parking: Math.round(number(get('garage', 'garagem', 'vagas', 'parkingspaces'))),
+      bedrooms: count('bedrooms', 'quartos', 'dormitorios'),
+      bathrooms: count('bathrooms', 'banheiros'),
+      parking: count('garage', 'garagem', 'vagas', 'parkingspaces', 'parking'),
       area_sqm: number(get('livingarea', 'areautil', 'area')) || null,
     },
   };
 }
 
-export function parseCrm(xml: string) {
+export function parseCrm(xml: string, mode: 'sync' | 'once' = 'sync') {
   const parser = new SaxesParser();
   const stack: string[] = [];
   const records: ReturnType<typeof record>[] = [];
@@ -138,9 +138,9 @@ export function parseCrm(xml: string) {
     if (!depth) return;
     if (stack.length < depth) {
       const row = record(fields, images);
-      if (!row.code || row.code.length > 180 || codes.has(row.code)) throw Error('xml_id');
+      if (mode === 'sync' && (!row.code || row.code.length > 180 || codes.has(row.code))) throw Error('xml_id');
       codes.add(row.code);
-      if (!row.removed && (!row.values.location || !row.values.price)) throw Error('xml_invalid');
+      if (!row.removed && (!row.values.location || !row.validPrice)) throw Error('xml_invalid');
       records.push(row);
       depth = 0;
     } else if (value) {
@@ -162,6 +162,26 @@ export function parseCrm(xml: string) {
   parser.write(xml).close();
   if (!records.length) throw Error('xml_empty');
   return records;
+}
+
+export function xmlReview(xml: string, url: string, mode: 'once' | 'sync', owner: string) {
+  const rows = parseCrm(xml, mode);
+  const active = rows.filter(row => !row.removed);
+  const digest = createHash('sha256')
+    .update(JSON.stringify([owner, checkedUrl(url).href, mode]))
+    .update(JSON.stringify(rows)).digest('hex');
+  return {
+    rows, active,
+    summary: {
+      digest, total: rows.length, inactive: rows.length - active.length,
+      onRequest: active.filter(row => row.values.price === 0).length,
+      noPhotos: active.filter(row => !row.values.images.length).length,
+      sample: active.slice(0, 5).map(({values: v}) => ({
+        title: v.title.slice(0, 120), city: v.location.slice(0, 70), price: v.price,
+        bedrooms: v.bedrooms, bathrooms: v.bathrooms, photos: v.images.length,
+      })),
+    },
+  };
 }
 
 // Stable, owner- and feed-scoped UUID even after a timeout between insertion and saving the report.

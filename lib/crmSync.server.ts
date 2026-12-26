@@ -10,12 +10,12 @@ import { getListingCapacitySnapshot } from './listingCapacity.server';
 import { slugify } from './slugify';
 import { downloadXml } from './crmDownload';
 import { listingPlace } from './listingPlace';
-import { crmPatch, checkedUrl, crmId, parseCrm } from './crmXml';
+import { crmPatch, checkedUrl, crmId, parseCrm, xmlReview } from './crmXml';
 
 import {store,ready,locked} from './importLock.server';
 export {withImportLock} from './importLock.server';
 const path = (owner: string) => 'feeds/' + owner + '.json';
-type Feed = { links?: Links; linkedOnly?: boolean; url: string; at: string; message: string; error: boolean };
+type Feed = { reviewedPrices?: boolean; links?: Links; linkedOnly?: boolean; url: string; at: string; message: string; error: boolean };
 async function read(owner: string): Promise<Feed | null> {
   const list = await store().list('feeds', { search: owner });
   if (list.error) throw Error('xml_storage');
@@ -90,7 +90,7 @@ export async function feedOwners() {
   }
 }
 
-async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin: boolean) {
+async function planFeed(owner: string, url: string, feed: Feed | null, asAdmin: boolean) {
   const db = createAdminClient();
   const { data: profile, error } = await db
     .from('profiles')
@@ -100,13 +100,17 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
   if (error || !profile || (profile.role !== 'admin' && !['imobiliaria', 'corretor'].includes(profile.account_type))) throw Error('professional');
   const email = publicContactEmail(profile.email);
   const xml = await downloadXml(url);
-  const rows = parseCrm(xml);
+  const review = xmlReview(xml, url, 'sync', owner);
+  const rows = review.rows;
   const source = checkedUrl(url).href;
   const existing = await ownerPages((from, to) => db
     .from('listings')
     .select('id,owner_id,created_at,slug,title,location,neighborhood,price,images,status,publication_kind,transaction')
     .eq('owner_id', owner)
     .order('id').range(from, to));
+  const signature = (item: { title: string; location: string; transaction: string; neighborhood: string | null }) =>
+    JSON.stringify([slugify(item.title), slugify(item.location), item.transaction, slugify(item.neighborhood || '')]);
+  const known = new Set(existing.map(signature));
   const byId = new Map(existing.map((row) => [row.id, row]));
   const capacity = await getListingCapacitySnapshot(owner, profile);
   const importableSlots = asAdmin || profile.role === 'admin' ? Infinity : capacity.importableSlots;
@@ -115,6 +119,8 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
   let updated = 0,
     paused = 0,
     skipped = 0;
+  const planned: Array<[string, unknown]> = [];
+  let needsReview = 0;
   const changes: Array<() => Promise<void>> = [];
   for (const { code, values, removed } of rows) {
     Object.assign(values, listingPlace(values.location, values.neighborhood));
@@ -124,20 +130,17 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
     if (!current) {
       if (removed || feed?.linkedOnly || feed?.links?.[key]) continue;
       // Do not assume ownership of older manual, CSV or one-off XML imports.
-      const duplicate = existing.some(
-        (item) =>
-          slugify(item.title) === slugify(values.title) &&
-          slugify(item.location) === slugify(values.location) &&
-          item.transaction === values.transaction &&
-          slugify(item.neighborhood || '') === slugify(values.neighborhood || ''),
-      );
+      const duplicate = known.has(signature(values));
       if (duplicate || additions.length >= importableSlots) {
         skipped++;
         continue;
       }
       additions.push({
         ...values,
-
+        // Existing NOT NULL columns use zero for unknown counts. Public views hide them.
+        bedrooms: values.bedrooms ?? 0,
+        bathrooms: values.bathrooms ?? 0,
+        parking: values.parking ?? 0,
         images: values.images.slice(0, photoLimitFor(profile.account_type, kind)),
         id,
         owner_id: owner,
@@ -154,10 +157,14 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
       });
       continue;
     }
+    if (!removed && current.status === 'paused') needsReview++;
     const limit = photoLimitFor(profile.account_type, current.publication_kind);
     const images = current.images.length > limit ? current.images : values.images.slice(0, limit);
     const patch = crmPatch(current, removed, { ...values, images });
     if (!patch) continue;
+    planned.push([id, patch]);
+    if (removed) paused++;
+    else updated++;
     changes.push(async () => {
       const saved = await db
         .from('listings')
@@ -168,32 +175,46 @@ async function applyFeed(owner: string, url: string, feed: Feed | null, asAdmin:
         .select('id')
         .single();
       if (saved.error) throw Error('xml_storage');
-      if (removed) paused++;
-      else updated++;
+
     });
   }
-  for (let i = 0; i < changes.length; i += 6) {
-    const results = await Promise.allSettled(changes.slice(i, i + 6).map((change) => change()));
-    if (results.some((r) => r.status === 'rejected')) throw Error('xml_storage');
-  }
-  if (additions.length) {
-    const inserted = await db.from('listings').insert(additions).select('created_at');
-    if (inserted.error) throw Error('xml_storage');
-    if(inserted.data?.[0] && profile.role!=='admin') await registerImport(owner,profile.account_type,asAdmin,additions.length,existing,inserted.data[0].created_at);
-  }
-  return (
-    additions.length +
-    ' para revisão · ' +
-    updated +
-    ' atualizados · ' +
-    paused +
-    ' pausados · ' +
-    skipped +
-    ' ignorados por limite ou possível duplicidade'
-  );
+  const digest = createHash('sha256')
+    .update(JSON.stringify([review.summary.digest, planned, additions.map(item => [item.id, item.publication_kind])]))
+    .digest('hex');
+  const summary = { ...review.summary, digest, added: additions.length, updated, paused, skipped, needsReview };
+  const pending = additions;
+  const apply = async () => {
+    for (let i = 0; i < changes.length; i += 6) {
+      const results = await Promise.allSettled(changes.slice(i, i + 6).map((change) => change()));
+      if (results.some((r) => r.status === 'rejected')) throw Error('xml_storage');
+    }
+    if (pending.length) {
+      const inserted = await db.from('listings').insert(pending).select('created_at');
+      if (inserted.error) throw Error('xml_storage');
+      if(inserted.data?.[0] && profile.role!=='admin') await registerImport(owner,profile.account_type,asAdmin,pending.length,existing,inserted.data[0].created_at);
+    }
+    return (
+      pending.length +
+      ' para revisão · ' +
+      updated +
+      ' atualizados · ' +
+      paused +
+      ' pausados · ' +
+      skipped +
+      ' ignorados por limite ou possível duplicidade'
+    );
+  };
+  return { summary, apply };
 }
 
-export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disconnect', raw = '', asAdmin = false) {
+export async function reviewFeed(owner: string, raw: string, connected: boolean, asAdmin: boolean) {
+  const feed = connected ? await read(owner) : null;
+  if (connected && !feed) throw Error('xml_changed');
+  const plan = await planFeed(owner, feed?.url ?? raw, feed, asAdmin);
+  return plan.summary;
+}
+
+export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disconnect', raw = '', asAdmin = false, digest?: string) {
   if (!(await ready(action === 'connect'))) throw Error('xml_storage');
   return locked(owner, async () => {
     const files = store();
@@ -209,18 +230,23 @@ export async function syncOwner(owner: string, action: 'connect' | 'run' | 'disc
     const at = new Date().toISOString();
     let message: string;
     try {
-      message = await applyFeed(owner, url, current, asAdmin);
+      const plan = await planFeed(owner, url, current, asAdmin);
+      if ((action === 'connect' || digest !== undefined) && plan.summary.digest !== digest) throw Error('xml_changed');
+      // Previously rejected feeds must not start writing on a scheduled run without review.
+      if (current && !current.reviewedPrices && !digest && plan.summary.onRequest) throw Error('xml_invalid');
+      message = await plan.apply();
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
-      const issue = ['xml_id', 'xml_size', 'xml_url', 'xml_storage', 'xml_empty', 'professional'].includes(
+      const issue = ['xml_changed', 'xml_id', 'xml_size', 'xml_url', 'xml_storage', 'xml_empty', 'professional'].includes(
         code,
       )
         ? code
         : 'xml_invalid';
+      if (issue === 'xml_changed') throw Error(issue);
       if (current) await write(owner, { ...current, url, at, message: issue, error: true });
       throw Error(issue);
     }
-    await write(owner, { ...current, url, at, message, error: false });
+    await write(owner, { ...current, reviewedPrices: current?.reviewedPrices || !!digest, url, at, message, error: false });
   });
 }
 async function compare(owner: string, raw: string, feed: Feed | null) {
