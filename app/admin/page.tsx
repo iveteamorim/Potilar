@@ -388,6 +388,7 @@ export default async function AdminPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+          <Link href="/admin/planos-personalizados" className="rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">Planos personalizados</Link>
           <Link href="/admin/vincular-xml" className="inline-flex rounded-2xl border border-ocean-200 px-4 py-2 text-sm font-semibold text-ocean-700">
             Vincular anúncios existentes ao XML
           </Link>

@@ -24,6 +24,7 @@ import LogoutButton from '@/components/LogoutButton';
 import PropertyCard from '@/components/PropertyCard';
 import ListingActionMenu, { ConfirmListingDeleteButton } from '@/components/ListingActionMenu';
 import type { Property } from '@/data/properties';
+import { activeContract, remainingHighlights } from '@/lib/agencyContract.server';
 import { PLANS, formatPlanPrice, getFreeListingLimit, getHighlightPrice } from '@/lib/plans';
 import { SEARCH_ALERTS_ENABLED } from '@/lib/config';
 import { getListingHref } from '@/lib/listingUrls';
@@ -36,6 +37,7 @@ import {
   cancelListingHighlight,
   deleteOwnListing,
   requestListingHighlight,
+  useAgencyHighlight,
   setMainImage,
   updateProfessionalProfile,
   updateListingContact,
@@ -489,7 +491,10 @@ export default async function MinhaContaPage({
       : professionalListings;
     const totalPortfolio = professionalListings.reduce((sum, listing) => sum + listing.price, 0);
     const languages = Array.isArray((profile as any).languages) && (profile as any).languages.length > 0 ? (profile as any).languages : ['Português'];
+    const contract = await activeContract(user.id, profile.account_type, profile.professional_plan);
+    const remaining = contract ? remainingHighlights(contract) : 0;
     const capacitySnapshot = buildCapacitySnapshot({
+      agencySlots: contract?.slots,
       adminBrokerLimit: await getAdminBrokerLimit(user.id, profile.account_type),
       accountType: profile.account_type,
       professionalPlan: profile.professional_plan,
@@ -536,7 +541,7 @@ export default async function MinhaContaPage({
       <div className={showOverview ? 'hidden desktop:contents' : 'contents'}>
       <ProfessionalDashboard
         displayName={displayName}
-        planLabel={pendingBroker ? accountLabel : getPlanLabel(profile.professional_plan, profile.account_type)}
+        planLabel={pendingBroker ? accountLabel : contract ? 'Plano personalizado' : getPlanLabel(profile.professional_plan, profile.account_type)}
         usageLabel={usageLabel}
         items={dashboardItems}
         activeHref={professionalView}
@@ -621,6 +626,12 @@ export default async function MinhaContaPage({
               </AccountNotice>
             )}
 
+            {contract && <AccountNotice>
+              Plano personalizado · {contract.slots} imóveis · {formatPlanPrice(contract.monthly_cents / 100)}/mês · válido até {contract.valid_until.split('-').reverse().join('/')}.
+              {' '}{remaining} de {contract.highlights} destaques disponíveis neste mês ({contract.days} dias cada).
+            </AccountNotice>}
+            {searchParams?.highlight_success === 'included' && <AccountNotice>Destaque incluído no plano ativado.</AccountNotice>}
+            {searchParams?.highlight_error === 'included' && <AccountNotice tone="error">Confira seu saldo e se o anúncio já está em destaque ou tem pagamento pendente.</AccountNotice>}
             {showOverview && <>
             {isProfessional&&<Courtesy owner={user.id} result={searchParams?.cortesia}/>}
             <ProfessionalOverviewStats activeCount={capacitySnapshot.activeCount} totalPortfolio={totalPortfolio} aiCreditBalance={aiCreditBalance} />
@@ -750,6 +761,12 @@ export default async function MinhaContaPage({
                           </Link>
                           {isPublished && !pendingBroker && (
                             <ListingActionMenu kind="highlight">
+                              {contract && remaining > 0 && <form action={useAgencyHighlight}>
+                                <input type="hidden" name="id" value={listingId} />
+                                <button type="submit" className="w-full p-3 text-left text-sm font-bold text-emerald-700">
+                                  Usar destaque do plano · {contract.days} dias
+                                </button>
+                              </form>}
                               <form action={requestListingHighlight} className="divide-y divide-sand-100 dark:divide-slate-800">
                                 <input type="hidden" name="id" value={listingId} />
                                 {(['7_days', '15_days', '30_days'] as const).map(planId => (

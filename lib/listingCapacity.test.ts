@@ -391,3 +391,18 @@ test('admin-created brokers retain twenty free slots without subscribing', () =>
   assert.equal(buildCapacitySnapshot({ ...broker, accountType: 'imobiliaria' }).freeLimit, 5);
   assert.equal(buildCapacitySnapshot({ ...broker, adminBrokerLimit: null }).importableSlots, 0);
 });
+
+test('custom capacity only applies to agencies without a retail subscription', () => {
+  for (const slots of [100, 200, 500, 1500]) {
+    const account = { accountType: 'imobiliaria', agencySlots: slots, activeCount: slots - 1 };
+    const plan = buildCapacitySnapshot(account);
+    assert.equal(plan.paidLimit, slots);
+    assert.equal(plan.importableSlots, 1);
+    assert.equal(plan.decision.action, 'allow_plan');
+    assert.equal(buildCapacitySnapshot({...account,activeCount:slots}).importableSlots,0);
+    assert.equal(buildCapacitySnapshot({...account,professionalPlan:'plus'}).paidLimit,80);
+    assert.equal(buildCapacitySnapshot({...account,accountType:'corretor'}).paidLimit,null);
+    assert.equal(buildCapacitySnapshot({...account,accountType:'particular'}).paidLimit,null);
+    assert.equal(buildCapacitySnapshot({...account,agencySlots:null}).paidLimit,null);
+  }
+});

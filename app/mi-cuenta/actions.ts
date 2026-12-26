@@ -511,3 +511,15 @@ export async function deleteOwnListing(formData: FormData) {
   revalidatePath('/');
   redirect('/mi-cuenta?listing_deleted=1');
 }
+
+export async function useAgencyHighlight(form: FormData) {
+  const { data: { user } } = await createClient().auth.getUser();
+  if (!user) redirect('/login');
+  const {data, error} = await createAdminClient().rpc('use_agency_highlight', {
+    uid: user.id, target: String(form.get('id') || '')
+  });
+  if (error || data !== true) redirect('/mi-cuenta?secao=anuncios&highlight_error=included');
+  revalidateTag('public-listings');
+  revalidatePath('/mi-cuenta');
+  redirect('/mi-cuenta?secao=anuncios&highlight_success=included');
+}

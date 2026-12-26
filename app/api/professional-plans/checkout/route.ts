@@ -1,3 +1,4 @@
+import { activeContract } from '@/lib/agencyContract.server';
 import { missingCheckoutDocuments } from '@/lib/checkoutDocuments';
 import { NextResponse } from 'next/server';
 import { PLANS, getProfessionalPlan, resolveProfessionalBillingMode, type ProfessionalPlanId } from '@/lib/plans';
@@ -56,6 +57,9 @@ export async function POST(request: Request) {
     );
   }
 
+  if (await activeContract(user.id, profile.account_type)) {
+    return NextResponse.json({error:'Sua imobiliária já tem um plano personalizado. Fale com a PotiLar para alterá-lo.'},{status:409});
+  }
   const missing = missingCheckoutDocuments(profile);
   if (missing.length) {
     return NextResponse.json({

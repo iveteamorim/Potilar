@@ -1,3 +1,4 @@
+import { activeContract } from './agencyContract.server';
 import {readCourtesy,memberIds} from './courtesyStore.server';
 import {ownerPages} from './ownerPages.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -55,11 +56,15 @@ export async function getListingCapacitySnapshot(
   profile: ProfileCapacityRow,
   options?: { excludeListingId?: string | null; isSeasonal?: boolean }
 ): Promise<CapacitySnapshot> {
-  const [listings, adminBrokerLimit] = await Promise.all([loadCapacityListings(userId), getAdminBrokerLimit(userId, profile.account_type)]);
+  const [listings, adminBrokerLimit, contract] = await Promise.all([
+    loadCapacityListings(userId), getAdminBrokerLimit(userId, profile.account_type),
+    activeContract(userId, profile.account_type, profile.professional_plan)
+  ]);
   const isAdmin = profile.role === 'admin';
   const activeCount = countCapacityActiveListings(listings, options?.excludeListingId);
 
   return buildCapacitySnapshot({
+    agencySlots: contract?.slots,
     adminBrokerLimit,
     accountType: profile.account_type,
     professionalPlan: profile.professional_plan,
@@ -83,6 +88,7 @@ export async function applyProfessionalPlanLoss(userId: string) {
   }
 
   const freeLimit = getFreeActiveLimit(profile?.account_type, await getAdminBrokerLimit(userId, profile?.account_type));
+  if (await activeContract(userId, profile?.account_type)) return;
   const courtesy = await readCourtesy(userId);
   const protectedBatch=courtesy && !courtesy.closed ? await memberIds(courtesy) : null;
   // Older database installations still apply ten slots to all agencies.

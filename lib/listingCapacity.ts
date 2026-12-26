@@ -38,6 +38,7 @@ export type CapacityDecision =
     };
 
 export type CapacityInput = {
+  agencySlots?: number | null;
   adminBrokerLimit?: number | null;
   accountType?: string | null;
   professionalPlan?: string | null;
@@ -252,13 +253,20 @@ export function isPlanAllowedForAccount(accountType?: string | null, planId?: st
   return false;
 }
 
+function paidCapacity(input: CapacityInput) {
+  const ordinary = getPaidActiveLimit(input.professionalPlan);
+  if (ordinary || input.professionalPlan || input.accountType !== 'imobiliaria') return ordinary;
+  const slots = input.agencySlots;
+  return slots && Number.isInteger(slots) && slots > 80 && slots <= 100000 ? slots : null;
+}
+
 export function resolveListingCapacity(input: CapacityInput): CapacityDecision {
   if (input.isAdmin) {
     return { action: 'allow_free', publicationKind: 'free' };
   }
 
   const accountType = normalizeAccountType(input.accountType);
-  const paidLimit = getPaidActiveLimit(input.professionalPlan);
+  const paidLimit = paidCapacity(input);
   const freeLimit = getFreeActiveLimit(accountType, input.adminBrokerLimit);
   const hasPlan = paidLimit != null;
 
@@ -283,7 +291,7 @@ export function getImportableSlotCount(input: Omit<CapacityInput, 'isSeasonal'>)
 
   const decision = resolveListingCapacity({ ...input, isSeasonal: false });
   if (decision.action === 'allow_free' || decision.action === 'allow_plan') {
-    const coveredLimit = getCoveredActiveLimit(input.accountType, input.professionalPlan, input.adminBrokerLimit);
+    const coveredLimit = paidCapacity(input) ?? getFreeActiveLimit(input.accountType, input.adminBrokerLimit);
     return Math.max(0, coveredLimit - input.activeCount);
   }
 
@@ -309,18 +317,20 @@ export function buildCapacitySnapshot(input: CapacityInput & { listings?: Capaci
     ? selectedPlan.id
     : null;
   const freeLimit = getFreeActiveLimit(accountType, input.adminBrokerLimit);
-  const paidLimit = getPaidActiveLimit(professionalPlan);
+  const paidLimit = paidCapacity(input);
   const decision = resolveListingCapacity(input);
   const listings = input.listings ?? [];
   const avulsoActiveCount = listings.filter(
     (listing) => isCapacityActiveStatus(listing.status) && isAvulsoListing(listing)
   ).length;
-  const coveredLimit = getCoveredActiveLimit(accountType, professionalPlan, input.adminBrokerLimit);
+  const coveredLimit = paidLimit ?? freeLimit;
   const freeUsed = Math.min(input.activeCount, freeLimit);
   const extraActiveCount = Math.max(0, input.activeCount - coveredLimit);
   const extrasAfterPublish = Math.max(0, input.activeCount + 1 - coveredLimit);
   const avulsoOffer = getAvulsoOffer(accountType);
-  const planRecommendation = resolvePlanRecommendation({
+  const planRecommendation = paidLimit && !professionalPlan ? {
+    recommendedPlan: null, recommendPlan: false, highlightPlan: false, nearPlan: false
+  } : resolvePlanRecommendation({
     accountType,
     professionalPlan,
     extrasAfterPublish,
