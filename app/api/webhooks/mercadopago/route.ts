@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAiCreditPackage } from '@/lib/aiCredits';
-import { PLANS, getHighlightDurationDays, getProfessionalPlan, type ProfessionalPlanId } from '@/lib/plans';
+import { PLANS, getHighlightDurationDays, getHighlightPrice, getProfessionalPlan, type ProfessionalPlanId } from '@/lib/plans';
 import { isPlanAllowedForAccount } from '@/lib/listingCapacity';
-import { isSecondListingCoupon } from '@/lib/listingCoupons';
+import { SECOND_LISTING_COUPON, isSecondListingCoupon } from '@/lib/listingCoupons';
 import { buildProfessionalProfileSlug } from '@/lib/publicProfile';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordCancellation } from '@/lib/subscription.server';
@@ -36,10 +36,6 @@ function addDays(date: Date, days: number) {
   const next = new Date(date);
   next.setDate(next.getDate() + days);
   return next;
-}
-
-function getListingDurationDays(transaction?: string | null) {
-  return transaction === 'Temporada' ? PLANS.listing.seasonalDurationDays : PLANS.listing.standardDurationDays;
 }
 
 function cleanPhone(value?: string | null) {
@@ -307,6 +303,11 @@ async function activateProfessionalPortfolioTrial({
   return { ok: true, publicSlug: activeResult.publicSlug, trialEndsAt: trialEndsAt.toISOString() };
 }
 
+function matchesPrice(payment: any, amount: number) {
+  return Boolean(payment.id) && payment.currency_id === 'BRL' &&
+    amount > 0 && Number(payment.transaction_amount) === amount;
+}
+
 async function confirmListingPayment({
   listingId,
   payment,
@@ -335,73 +336,45 @@ async function confirmListingPayment({
     return { error: 'Pagamento sem permissão para este anúncio.', status: 403 };
   }
 
-  const now = new Date();
-
+  const invalid = { error: 'Valor, moeda ou prazo divergente.', status: 422 };
+  const promo = payment.metadata?.coupon_code;
+  const prices = PLANS.listing;
+  let days: number;
+  let amount: number;
   if (product === 'listing_highlight') {
-    const days = getHighlightDurationDays(listing.featured_plan);
-    const { error } = await supabase
-      .from('listings')
-      .update({
-        featured_payment_status: 'confirmed',
-        featured_starts_at: now.toISOString(),
-        featured_expires_at: addDays(now, days).toISOString(),
-        updated_at: now.toISOString()
-      })
-      .eq('id', listingId);
-
-    if (error) {
-      return { error: error.message, status: 500 };
+    const plan = listing.featured_plan;
+    if (plan !== '7_days' && plan !== '15_days' && plan !== '30_days') return invalid;
+    days = getHighlightDurationDays(plan);
+    amount = getHighlightPrice(plan);
+  } else if (product === 'listing_renewal') {
+    if (renewalDays === prices.seasonalRenewal30DurationDays) amount = prices.seasonalRenewal30Price;
+    else if (renewalDays === prices.seasonalRenewal60DurationDays) amount = prices.seasonalRenewal60Price;
+    else return invalid;
+    days = renewalDays;
+  } else {
+    const seasonal = product === 'seasonal_listing';
+    if (seasonal !== (listing.transaction === 'Temporada')) return invalid;
+    days = seasonal ? prices.seasonalDurationDays : prices.avulsoDurationDays;
+    if (payment.metadata?.publication_days != null && Number(payment.metadata.publication_days) !== days) return invalid;
+    amount = seasonal ? prices.seasonalPrice : prices.avulsoPrice;
+    if (promo) {
+      if (seasonal || typeof promo !== 'string' || !isSecondListingCoupon(promo)) return invalid;
+      amount = SECOND_LISTING_COUPON.discountedAmount;
     }
-
-    return { ok: true };
   }
-
-  const baseDate =
-    product === 'listing_renewal' && listing.listing_expires_at && new Date(listing.listing_expires_at) > now
-      ? new Date(listing.listing_expires_at)
-      : now;
-  const days =
-    product === 'listing_renewal'
-      ? Number(renewalDays ?? PLANS.listing.seasonalRenewal60DurationDays)
-      : Number(payment.metadata?.publication_days || getListingDurationDays(listing.transaction));
-  const reviewIssues = product === 'listing_renewal' ? [] : await needsManualListingReview(supabase, listing);
-  const nextStatus =
-    product === 'listing_renewal'
-      ? listing.status === 'needs_renewal' || listing.status === 'paused'
-        ? 'approved'
-        : listing.status
-      : reviewIssues.length > 0
-        ? 'pending'
-        : 'approved';
-
-  const listingUpdate = {
-    payment_status: 'confirmed',
-    payment_confirmed_at: now.toISOString(),
-    payment_proof_sent_at: null,
-    listing_expires_at: addDays(baseDate, days).toISOString(),
-    publication_kind:
-      product === 'listing_renewal' || product === 'listing_publication' || product === 'seasonal_listing'
-        ? 'avulso'
-        : undefined,
-    status: listing.status === 'rejected' ? 'pending' : nextStatus,
-    updated_at: now.toISOString()
-  };
-
-  let { error } = await supabase.from('listings').update(listingUpdate).eq('id', listingId);
-
-  if (error && /publication_kind|column|schema cache/i.test(error.message)) {
-    const { publication_kind: _publicationKind, ...legacyUpdate } = listingUpdate;
-    const fallback = await supabase.from('listings').update(legacyUpdate).eq('id', listingId);
-    error = fallback.error;
-  }
-
-  if (error) {
-    return { error: error.message, status: 500 };
-  }
+  if (!matchesPrice(payment, amount)) return invalid;
+  const review = product === 'listing_publication' || product === 'seasonal_listing'
+    ? (await needsManualListingReview(supabase, listing)).length > 0 : false;
+  const { error } = await supabase.rpc('apply_listing_payment', {
+    p_payment_id: String(payment.id), p_owner_id: userId, p_listing_id: listingId,
+    p_product: product, p_days: days, p_review: review,
+    p_highlight: product === 'listing_highlight' ? listing.featured_plan : null
+  });
+  if (error) return { error: 'Falha ao registrar pagamento.', status: 500 };
 
   const couponCode = payment.metadata?.coupon_code;
   if (product === 'listing_publication' && isSecondListingCoupon(couponCode)) {
-    await supabase.from('coupon_redemptions').upsert(
+    const { error: couponError } = await supabase.from('coupon_redemptions').upsert(
       {
         coupon_code: String(couponCode).toUpperCase(),
         user_id: userId,
@@ -412,6 +385,7 @@ async function confirmListingPayment({
       },
       { onConflict: 'coupon_code,listing_id' }
     );
+    if (couponError) return { error: 'Falha ao registrar cupom.', status: 500 };
   }
 
   return { ok: true };
@@ -528,6 +502,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ativacao sem usuario ou plano valido.' }, { status: 400 });
     }
 
+    if (!matchesPrice(payment, PLANS.professional.portfolioTrial.activationFees[selectedPlan.id as ProfessionalPlanId])) {
+      return NextResponse.json({ error: 'Valor ou moeda divergente.' }, { status: 422 });
+    }
     const result = await activateProfessionalPortfolioTrial({
       payment,
       userId,
@@ -591,6 +568,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Pagamento sem usuario ou pacote valido.' }, { status: 400 });
   }
 
+  if (product !== 'ai_credits' || !matchesPrice(payment, selectedPackage.price)) {
+    return NextResponse.json({ error: 'Produto, valor ou moeda divergente.' }, { status: 422 });
+  }
   const supabase = createAdminClient();
   const { data: balance, error } = await supabase.rpc('grant_ai_credits', {
     p_user_id: userId,

@@ -26,6 +26,8 @@ function resolvePayment(listing: any, kind: PaymentKind, accountType?: string | 
     if (!listing.featured_plan || listing.featured_payment_status !== 'pix_pending') return null;
     if (!['7_days', '15_days', '30_days'].includes(listing.featured_plan)) return null;
     const planId = listing.featured_plan as FeaturedPlanId;
+    if (listing.featured_payment_amount != null &&
+        Number(listing.featured_payment_amount) !== getHighlightPrice(planId)) return null;
     return {
       product: 'listing_highlight',
       title: `Potilar - ${getHighlightLabel(planId)}`,
@@ -57,12 +59,15 @@ function resolvePayment(listing: any, kind: PaymentKind, accountType?: string | 
   if (listing.payment_status !== 'pix_pending') return null;
 
   const avulso = getAvulsoOffer(normalizeAccountType(accountType));
+  if ((kind === 'seasonal') !== (listing.transaction === 'Temporada')) return null;
+  const price = kind === 'seasonal' ? PLANS.listing.seasonalPrice : avulso.amount;
+  if (Number(listing.payment_amount) !== price) return null;
   const publicationDays = kind === 'seasonal' ? PLANS.listing.seasonalDurationDays : avulso.durationDays;
 
   return {
     product: kind === 'seasonal' ? 'seasonal_listing' : 'listing_publication',
     title: kind === 'seasonal' ? 'Potilar - Anúncio de temporada' : 'Potilar - Publicação de anúncio',
-    amount: Number(listing.payment_amount ?? 0),
+    amount: price,
     description:
       kind === 'seasonal'
         ? 'Anúncio para temporada por 60 dias.'
